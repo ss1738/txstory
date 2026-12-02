@@ -1,11 +1,18 @@
 # Releases
 
-## 0.4.1: prepared, not published
+## 0.4.1: published 2026-11-30
 
-Status on 2026-11-27: version changes are on the branch `release/0.4.1` for a
-release pull request. Not merged, tagged or published. The changes themselves
-were merged to `main` through pull request #10 (merge commit `8a91b44`); see
-CHANGELOG.md, "0.4.1".
+- Merged through pull request #10 (the fixes, merge commit `8a91b44`) and pull
+  request #11 (the version and these records, merge commit `43f81d1`), each
+  after its required checks passed. All five CI jobs passed on `43f81d1`.
+- Tag `v0.4.1` (annotated) on commit `43f81d1`, with a GitHub release published
+  at 19:02 UTC. See CHANGELOG.md, "0.4.1".
+- Not published: no npm package (`"private": true`), no container image.
+- Human usability is not measured.
+
+The tree tagged `v0.4.1` still shows this file and CHANGELOG.md as they were
+before publication ("prepared, not published"); this later commit corrects the
+status without moving the tag.
 
 The hosted website is not part of this release. It still runs the `v0.4.0`
 build recorded under "Website" below, and `deploy/cloudflare/build.sh` still
@@ -22,7 +29,7 @@ defaults to `v0.4.0`. Redeploying is a separate decision.
 - There was no comprehensive security audit and no formal GitHub approval;
   branch protection does not require one.
 
-### Validation of the release candidate (MEASURED)
+### Validation of the release candidate
 
 Run on 2026-11-27 on macOS, Node 22.19.0, on the `release/0.4.1` working tree:
 
@@ -37,15 +44,6 @@ Run on 2026-11-27 on macOS, Node 22.19.0, on the `release/0.4.1` working tree:
 
 The version bump does not change provider evidence or output digests: the
 engine version is reported but is not part of the story digest.
-
-### Publication steps awaiting authorization
-
-1. Merge the release pull request after its checks pass.
-2. `git tag -a v0.4.1 -m "TxStory 0.4.1"` on the merge commit, push the tag,
-   and create the GitHub release from the CHANGELOG entry.
-3. Separately, if wanted: rebuild and redeploy the website from `v0.4.1`. Only
-   the browser's recording panel would change (the "Without your ABIs" result
-   and the stricter "Decoded with your ABIs" badge).
 
 ## Website
 

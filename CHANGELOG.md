@@ -88,7 +88,7 @@ independently (see docs/formats.md).
 - For a recording whose responses belong to another transaction, the note that
   some recorded exchanges were not requested can mislead.
 
-## 0.4.1: unreleased (prepared 2026-11-27)
+## 0.4.1: released 2026-11-30
 
 Fixes found in a fresh-checkout review of 0.4.0. No story, recording or
 evidence-bundle format version changes.
