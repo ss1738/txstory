@@ -66,7 +66,7 @@ export const OPENAPI = {
         200: { description: 'Recording.', content: { 'application/json': { schema: { type: 'object', required: ['ok', 'recording'], properties: { ok: { const: true }, recording: { $ref: '#/components/schemas/Recording' } } } } } },
         400: err('invalid-chain or invalid-hash.'),
         404: err('not-found (the body also includes the partial recording when live).'),
-        409: err('pending.'), 422: err('unsupported.'), 429: err('rate-limited.', retryAfter), 502: err('rpc-unavailable.'), 503: err('busy.', retryAfter),
+        409: err('pending.'), 422: err('unsupported.'), 429: err('rate-limited.', retryAfter), 502: err('rpc-unavailable, or export-refused when a configured provider credential would appear in the recording (nothing is returned).'), 503: err('busy.', retryAfter),
       } },
     },
     '/api/openapi.json': { get: { summary: 'This document', responses: { 200: { description: 'OpenAPI 3.1 document.' } } } },
@@ -75,7 +75,7 @@ export const OPENAPI = {
     schemas: {
       Error: { type: 'object', required: ['ok', 'code', 'message'], properties: {
         ok: { const: false },
-        code: { enum: ['invalid-chain', 'invalid-hash', 'not-found', 'pending', 'unsupported', 'rate-limited', 'rpc-unavailable', 'busy', 'unknown-route', 'method-not-allowed', 'internal'] },
+        code: { enum: ['invalid-chain', 'invalid-hash', 'not-found', 'pending', 'unsupported', 'rate-limited', 'rpc-unavailable', 'export-refused', 'busy', 'unknown-route', 'method-not-allowed', 'internal'] },
         message: { type: 'string' },
         sources: { type: 'array', description: 'Requests made before the failure (redacted URLs).' },
       } },

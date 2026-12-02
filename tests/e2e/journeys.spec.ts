@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { axe } from './helpers.js';
 import { A } from '../synthetic/cases.js';
+import { engineConfigFromValues } from '../../src/engine/defaults.js';
+import { evidenceDigest, parseRecording, replayRecording, storyDigest } from '../../src/engine/recording.js';
 
 // All examples are SYNTHETIC (fixtures/synthetic, see tests/synthetic/cases.ts) or local
 // devnet recordings (fixtures/devnet). Expected values follow from the case definitions.
@@ -181,9 +183,8 @@ test.describe('call traces (devnet recording, real EVM execution)', () => {
     await expect(panel).toContainText('Error("nope")');
     expect(await axe(page)).toEqual([]);
     // The replayable recording is one click away.
-    const href = await page.getByRole('link', { name: 'Download recording (.json)' }).getAttribute('href');
-    const rec = await (await page.request.get(href!)).json();
-    expect(rec.recording.schema).toBe('txstory-fixture-v3');
+    const [recDl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download recording (.json)' }).click()]);
+    expect(JSON.parse(readFileSync((await recDl.path())!, 'utf8')).schema).toBe('txstory-fixture-v3');
     // A failed transaction with a decoded built-in revert.
     await page.goto('/example/anvil/0xc8009d5420b60b2d374a86c311dbf35e76810fbbaefab545a95bd92d3e86f4ec');
     await expect(page.locator('main')).toContainText('boom: not allowed');
@@ -260,5 +261,187 @@ test.describe('open a recording (server mode)', () => {
     await expect(page.getByTestId('reconstruction')).toContainText('Reproduced');
     await expect(page.locator('.story-title')).toBeVisible();
     expect(apiCalls).toEqual([]);
+  });
+});
+
+test.describe('sharing a result (server mode)', () => {
+  test('a local address is not offered as a link, and the note says how to share instead', async ({ page }) => {
+    await page.goto(`/example/ethereum/${SWAP}`);
+    await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
+    const note = page.getByTestId('share-note');
+    await expect(note).toContainText('works only on this computer');
+    await expect(note).toContainText('Open recording');
+    await expect(note).toContainText('as received');
+  });
+
+  test('the saved recording is the bare file and reopens as Reproduced on the Open recording page', async ({ page }) => {
+    await page.goto(`/example/ethereum/${SWAP}`);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download recording (.json)' }).click()]);
+    expect(dl.suggestedFilename()).toBe(`txstory-ethereum-${SWAP.slice(0, 10)}.recording.json`);
+    const text = readFileSync((await dl.path())!, 'utf8');
+    expect(JSON.parse(text).ok).toBeUndefined();
+    await page.goto('/open');
+    await page.setInputFiles('#recording-file', { name: dl.suggestedFilename(), mimeType: 'application/json', buffer: Buffer.from(text) });
+    await expect(page.getByTestId('reconstruction')).toContainText('Reproduced');
+  });
+
+  test('a failed save says so in the page, saves nothing, and can be retried', async ({ page }) => {
+    await page.goto(`/example/ethereum/${SWAP}`);
+    let blocked = true;
+    await page.route('**/api/recording/**', (route) => blocked
+      ? route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ ok: false, code: 'rate-limited', message: 'Too many lookups. Try again in 12s.' }) })
+      : route.continue());
+    const downloads: string[] = [];
+    page.on('download', (d) => downloads.push(d.suggestedFilename()));
+    const button = page.getByRole('button', { name: 'Download recording (.json)' });
+    await button.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Recording not saved' })).toContainText('Too many lookups. Try again in 12s.');
+    expect(downloads).toEqual([]);
+    await expect(button).toBeEnabled();
+    blocked = false;
+    const [dl] = await Promise.all([page.waitForEvent('download'), button.click()]);
+    expect(dl.suggestedFilename()).toContain('.recording.json');
+    await expect(page.getByRole('alert').filter({ hasText: 'Recording not saved' })).toHaveCount(0);
+  });
+
+  test('repeated clicks while a recording is being prepared send one request', async ({ page }) => {
+    await page.goto(`/example/ethereum/${SWAP}`);
+    let requests = 0;
+    await page.route('**/api/recording/**', async (route) => { requests += 1; await new Promise((r) => setTimeout(r, 400)); await route.continue(); });
+    const button = page.getByRole('button', { name: /recording/ });
+    const [dl] = await Promise.all([page.waitForEvent('download'), (async () => {
+      await button.dispatchEvent('click');
+      await button.dispatchEvent('click');
+      await button.dispatchEvent('click');
+    })()]);
+    expect(dl.suggestedFilename()).toContain('.recording.json');
+    expect(requests).toBe(1);
+  });
+
+  test('the story card for a partial-data story says that data is missing', async ({ page }) => {
+    await page.goto(`/example/base/${BASE_403}`);
+    await expect(page.locator('.banner-warn').filter({ hasText: 'Partial data' })).toBeVisible();
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download story card (.svg)' }).click()]);
+    const svg = readFileSync((await dl.path())!, 'utf8');
+    expect(svg).toContain('Partial data: this card may be incomplete.');
+    expect(svg).toContain('explorer cross-check: unavailable');
+  });
+
+  test('the share note fits a phone screen', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto(`/example/ethereum/${SWAP}`);
+    const note = page.getByTestId('share-note');
+    await expect(note).toBeVisible();
+    const box = await note.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(376);
+  });
+});
+
+const DEVNET_FILE = `fixtures/devnet/anvil-0xdce671e4526d6d277669b28b2a9108c3f291951eb893a8d716101d94a2640359.json`;
+const OTHER_DEVNET_FILE = `fixtures/devnet/anvil-0x530d21f512dc5ddfc40326a913dc248092602dbdd151fd92a413123a02ada918.json`;
+const asFile = (name: string, content: string | Buffer) => ({ name, mimeType: 'application/json', buffer: Buffer.isBuffer(content) ? content : Buffer.from(content) });
+
+test.describe('portable result: export, import, replay, summary', () => {
+  test('a result goes out as a recording and a summary, and comes back in on the Open recording page', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto(`/example/ethereum/${SWAP}`);
+    // The summary: shown, copyable, and honest about what it is.
+    await page.getByRole('button', { name: 'Copy summary' }).click();
+    await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toMatch(/^TxStory summary\nNetwork: Ethereum \(chain id 1\)\nTransaction: 0xefb65ab1/);
+    expect(copied).toContain('Data: Built from synthetic responses');
+    expect(copied).toContain('TxStory does not verify it cryptographically.');
+    await page.getByText('Summary text', { exact: true }).click();
+    expect((await page.getByTestId('summary-text').innerText()).trim()).toBe(copied.trim());
+
+    // Export, then import the same file elsewhere.
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download recording (.json)' }).click()]);
+    const file = readFileSync((await dl.path())!);
+    await page.goto('/open');
+    const apiCalls: string[] = [];
+    page.on('request', (r) => { if (new URL(r.url()).pathname.startsWith('/api/')) apiCalls.push(r.url()); });
+    await page.setInputFiles('#recording-file', asFile(dl.suggestedFilename(), file));
+    await expect(page.getByTestId('reconstruction')).toContainText('Reproduced');
+    // The opened file's summary says how it was checked and what that check does not show.
+    await page.getByText('Summary text', { exact: true }).click();
+    const imported = await page.getByTestId('summary-text').innerText();
+    expect(imported).toContain('Digest check: the rebuilt evidence and output match the digests stored in the file.');
+    expect(imported).toContain('Source: rebuilt on this device from a recording file');
+    expect(imported).toContain('does not show that the providers returned these responses or that the chain data is true');
+    expect(apiCalls).toEqual([]);
+  });
+
+  test('a bundled example, synthetic data and a file the user opened are labelled differently, and the file\'s origin is only reported as stated', async ({ page }) => {
+    const strip = page.locator('.story-strip');
+    await page.goto(`/example/ethereum/${SWAP}`);
+    await expect(strip).toContainText('Synthetic example');
+
+    const swapFile = readFileSync(`fixtures/synthetic/ethereum-${SWAP}.json`);
+    await page.goto('/open');
+    await page.setInputFiles('#recording-file', asFile('swap.json', swapFile));
+    await expect(page.getByTestId('reconstruction')).toContainText('Reproduced');
+    await expect(strip).toContainText('Opened file · says synthetic');
+    await expect(strip).not.toContainText(/example/i);
+    await expect(page.getByTestId('reconstruction')).toContainText('The file says: synthetic');
+    await expect(page.getByTestId('reconstruction')).toContainText('TxStory cannot confirm this');
+    const [card] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download story card (.svg)' }).click()]);
+    expect(readFileSync((await card.path())!, 'utf8')).toContain('Opened recording (file says synthetic; not verified)');
+
+    await page.getByRole('button', { name: 'Open another file' }).click();
+    await page.setInputFiles('#recording-file', asFile('devnet.json', readFileSync(DEVNET_FILE)));
+    await expect(strip).toContainText('Opened file · says local devnet');
+
+    const unstated = JSON.parse(readFileSync(DEVNET_FILE, 'utf8'));
+    delete unstated.origin;
+    await page.getByRole('button', { name: 'Open another file' }).click();
+    await page.setInputFiles('#recording-file', asFile('unstated.json', JSON.stringify(unstated)));
+    await expect(strip).toContainText('Opened file · origin not stated');
+    await expect(page.getByTestId('reconstruction')).toContainText('not stated in the file');
+  });
+
+  test('a forged file with recomputed digests shows Reproduced and the page says that proves nothing about authorship', async ({ page }) => {
+    const rec = parseRecording(readFileSync(DEVNET_FILE, 'utf8'));
+    const key = Object.keys(rec.exchanges).find((k) => rec.exchanges[k]!.method === 'eth_getTransactionByHash')!;
+    rec.exchanges[key]!.text = rec.exchanges[key]!.text.replace(/"value":"0x[0-9a-f]+"/, '"value":"0x8ac7230489e80000"');
+    const rebuilt = await replayRecording(rec, engineConfigFromValues({}));
+    if (rebuilt.kind !== 'ok') throw new Error('forged file did not rebuild');
+    rec.output = { ...rec.output!, storySha256: storyDigest(rebuilt.story), evidenceSha256: evidenceDigest(rebuilt.story) };
+    await page.goto('/open');
+    await page.setInputFiles('#recording-file', asFile('forged.json', JSON.stringify(rec)));
+    const panel = page.getByTestId('reconstruction');
+    await expect(panel).toContainText('Reproduced');
+    await expect(panel).toContainText('a file edited together with its digests would still match');
+    await expect(panel).toContainText('does not show who made the file');
+  });
+
+  test('responses that belong to another transaction give no story and say what is missing', async ({ page }) => {
+    const other = JSON.parse(readFileSync(OTHER_DEVNET_FILE, 'utf8'));
+    other.hash = JSON.parse(readFileSync(DEVNET_FILE, 'utf8')).hash;
+    await page.goto('/open');
+    await page.setInputFiles('#recording-file', asFile('mislabelled.json', JSON.stringify(other)));
+    await expect(page.getByRole('heading', { name: 'No story from this recording' })).toBeVisible();
+    await expect(page.getByTestId('reconstruction')).toContainText('does not hold the provider responses this transaction needs');
+  });
+
+  test('damaged, oversized and unsupported files get a specific error and the page keeps working', async ({ page }, testInfo) => {
+    await page.goto('/open');
+    const error = page.getByTestId('open-error');
+    const damaged = JSON.parse(readFileSync(DEVNET_FILE, 'utf8'));
+    damaged.output.story = { ledger: [{}, null], sources: [], movements: [] };
+    await page.setInputFiles('#recording-file', asFile('damaged.json', JSON.stringify(damaged)));
+    await expect(error).toContainText('output.story.ledger[1] is not an object');
+    const huge = testInfo.outputPath('huge.json'); // one byte over the 64 MB limit; too big to pass as an in-memory buffer
+    writeFileSync(huge, Buffer.alloc(64 * 1024 * 1024 + 1, 0x20));
+    await page.setInputFiles('#recording-file', huge);
+    await expect(error).toContainText('recordings are limited to 64.0 MB');
+    await page.setInputFiles('#recording-file', asFile('page.json', '<!doctype html><title>not a recording</title>'));
+    await expect(error).toContainText('not valid JSON');
+    await page.setInputFiles('#recording-file', asFile('list.json', '[1,2,3]'));
+    await expect(error).toContainText('not an object');
+    // A byte order mark from an editor is not a reason to reject an intact file.
+    await page.setInputFiles('#recording-file', asFile('bom.json', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), readFileSync(DEVNET_FILE)])));
+    await expect(page.getByTestId('reconstruction')).toContainText('Reproduced');
   });
 });

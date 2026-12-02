@@ -82,7 +82,7 @@ export interface ReconstructionReport {
   notes: string[];
 }
 
-export const RECONSTRUCTION_SCOPE = 'Reconstruction reruns TxStory\'s analysis on the recorded provider responses. It does not re-execute EVM code and does not verify chain history: the responses are trusted as recorded.';
+export const RECONSTRUCTION_SCOPE = 'Reconstruction reruns TxStory\'s analysis on the recorded provider responses. It does not re-execute EVM code and does not verify chain history: the responses are trusted as recorded. The digests are stored in the same file, so a file edited together with its digests would still match: a match does not show who made the file or that the providers returned these responses.';
 
 export async function reconstruct(rec: Recording, base: EngineConfig, opts: Omit<ReplayOptions, 'onRequest'> = {}): Promise<{ report: ReconstructionReport; result: StoryResult }> {
   const missing: ReconstructionReport['missing'] = [];
@@ -196,6 +196,9 @@ function explain(r: ReconstructionReport): string[] {
       notes.push('This recording stores no output digest (older schema or a failed analysis), so the rebuilt analysis cannot be compared with the original.');
       break;
     case 'no-story':
+      if (r.result.kind === 'rpc-unavailable' && r.missing.length > 0) {
+        notes.push('The recording does not hold the provider responses this transaction needs, so no story could be built. Nothing was fetched. The file may be incomplete, or its responses may belong to a different transaction than the one it names.');
+      }
       notes.push(`The recorded responses do not produce a transaction story (${r.result.kind}${r.result.message ? `: ${r.result.message}` : ''}). This can be the correct result, for example for a transaction that was pending when it was recorded.`);
       break;
   }

@@ -274,6 +274,16 @@ export function secretFragments(ep: Pick<ChainEndpoints, 'rpcs' | 'explorerApi' 
 }
 
 /**
+ * Whether a secret fragment is distinctive enough to search for in response bodies.
+ * A short value (a one-letter user name, a 4-character token) would match ordinary
+ * text and make a fail-closed check refuse nearly every export, so it is left to
+ * scrubbing. Values of 8 or more characters, or 6 or more with a digit, qualify.
+ */
+export function isDistinctiveSecret(fragment: string): boolean {
+  return fragment.length >= 8 || (fragment.length >= 6 && /\d/.test(fragment));
+}
+
+/**
  * On-chain identifiers that may appear as URL path segments (transaction hashes,
  * addresses). They are public data and must survive redaction: they are part of
  * a request's identity and of honest provenance. Exact lengths only.

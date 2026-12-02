@@ -47,6 +47,19 @@ test.describe('static site', () => {
     expect(requests.map((r) => new URL(r.url()).origin).filter((o) => o !== new URL(baseURL!).origin)).toEqual([]);
   });
 
+  test('a shipped example offers a summary that states its digest check and its limit, and sends nothing anywhere', async ({ page, baseURL }) => {
+    const requests = watchRequests(page);
+    await page.goto(`/example/anvil/${DEVNET}`);
+    await expect(page.getByTestId('reconstruction')).toContainText('Reproduced');
+    await page.getByText('Summary text', { exact: true }).click();
+    const summary = await page.getByTestId('summary-text').innerText();
+    expect(summary).toContain('Network: Anvil devnet');
+    expect(summary).toContain(`Transaction: 0x${DEVNET.slice(2)}`);
+    expect(summary).toContain('Digest check: the rebuilt evidence and output match the digests stored in the file.');
+    expect(summary).toContain('does not show that the providers returned these responses or that the chain data is true');
+    expect(requests.filter((r) => r.method() !== 'GET' || new URL(r.url()).origin !== new URL(baseURL!).origin)).toEqual([]);
+  });
+
   test('a pending example says no story was produced, with the reason', async ({ page }) => {
     await page.goto(`/example/ethereum/${PENDING}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('No story from this recording');

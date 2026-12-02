@@ -9,7 +9,33 @@ export interface ModeText {
   card: string;
 }
 
-export function modeText(story: Pick<Story, 'mode' | 'sources' | 'generatedAt'>): ModeText {
+/** A recording file the user supplied, with the origin the file itself states (never independently checked). */
+export interface OpenedFile { origin: 'captured' | 'local-devnet' | 'synthetic' | 'unspecified' }
+
+const STATED_ORIGIN: Record<OpenedFile['origin'], { short: string; said: string | null }> = {
+  captured: { short: 'captured live', said: 'captured from live providers' },
+  'local-devnet': { short: 'local devnet', said: 'from a local devnet' },
+  synthetic: { short: 'synthetic', said: 'synthetic data written for testing' },
+  unspecified: { short: 'origin not stated', said: null },
+};
+
+/** Wording for a file the user opened: it says what the file states and that TxStory cannot confirm it. */
+function openedFileText(opened: OpenedFile): ModeText {
+  const { short, said } = STATED_ORIGIN[opened.origin];
+  return {
+    badge: said ? `Opened file · says ${short}` : 'Opened file · origin not stated',
+    title: said
+      ? `Rebuilt on this device from a recording file you opened. The file says its responses are ${said}. TxStory cannot confirm that.`
+      : 'Rebuilt on this device from a recording file you opened. The file does not say where its responses came from.',
+    sources: 'These are the responses stored in the file you opened, with the retrieval times it states. TxStory cannot confirm where they came from.',
+    notice: `Built from provider responses stored in a recording file supplied by the user, which ${said ? `says they are ${said}` : 'does not state their origin'}. This was not independently verified. See sources[].retrievedAt.`,
+    card: said ? `Opened recording (file says ${short}; not verified)` : 'Opened recording (origin not stated)',
+  };
+}
+
+/** Where a story's provider responses came from. Pass `opened` for a recording file the user supplied; bundled examples and live lookups need nothing. */
+export function modeText(story: Pick<Story, 'mode' | 'sources' | 'generatedAt'>, opened?: OpenedFile): ModeText {
+  if (opened) return openedFileText(opened);
   const recordedOn = story.sources[0]?.retrievedAt.slice(0, 10) ?? 'unknown date';
   switch (story.mode) {
     case 'recorded':

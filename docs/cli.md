@@ -27,7 +27,7 @@ The examples below write `txstory` for any of these forms.
 | Code | Meaning |
 |---|---|
 | 0 | Success. Also: replay identical, compare identical, decode unique. |
-| 1 | Result produced but not clean: partial facts with `--strict`, a replay that differs, a comparison with differences, or a decode that is ambiguous or no match. A replay with `--abi` exits 0 when the evidence is identical and the same recording rebuilt without the ABIs reproduces the stored output (`differsOnlyByUserAbis`); the report always states both results. |
+| 1 | Result produced but not clean: partial facts with `--strict`, a replay that differs, a comparison with differences, or a decode that is ambiguous or no match. A `record` that is refused because a configured provider credential would appear in the file also exits 1 and writes nothing. A replay with `--abi` exits 0 when the evidence is identical and the same recording rebuilt without the ABIs reproduces the stored output (`differsOnlyByUserAbis`); the report always states both results. |
 | 2 | Usage error |
 | 3 | Transaction not found, pending, or unsupported |
 | 4 | Providers unavailable |

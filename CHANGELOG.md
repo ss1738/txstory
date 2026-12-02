@@ -4,6 +4,45 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
+## Unreleased
+
+**Fixed**
+
+- **Download recording reports failures.** The browser now fetches the
+  recording and saves it only when the server returned one. A rate limit, a
+  provider failure or a stopped server shows a message in the page instead of
+  an error response being saved as a `.recording.json` file. The saved file is
+  the bare recording rather than the API wrapper, repeated clicks send one
+  request, and `replay` and Open recording read it as before.
+- **The story card says when evidence is missing.** A card for a story with
+  incomplete sources, such as a Base transaction whose explorer refused the
+  request, now carries a "Partial data" line naming what is missing.
+- **Evidence bundle `appVersion`** reports the running TxStory version
+  (it was fixed at `0.2.0`). `docs/formats.md` lists the bundle's real fields.
+- **Credentials are checked at export.** Before a recording is returned or
+  written, TxStory looks for the configured explorer key and the secret parts of
+  non-trusted endpoint URLs anywhere in it, including successful response
+  bodies, which scrubbing leaves alone. If one is found, nothing is exported:
+  `txstory record` exits 1 and writes no file, and `/api/recording` answers 502
+  `export-refused`. The message names where the value appeared, not the value.
+  The check covers only the credentials TxStory is configured with and only
+  values long enough to be distinctive. It does not scan files you open or
+  import, and it does not guarantee a recording is free of secrets.
+- **Copy summary.** A short plain-text summary of a story for pasting: network,
+  hash, outcome, the interpretation with its confidence, the fee, and what is
+  missing or uncertain. For an opened recording it adds the digest check and
+  says a match does not show the providers returned those responses. Text from
+  providers or files is reduced to single lines first.
+- **Opening files.** A file saved with a byte order mark opens. An embedded
+  story whose rows are not objects is rejected with the row named, instead of
+  a raw error. A recording whose responses belong to another transaction says
+  the file does not hold what that transaction needs, and no longer says to try
+  again shortly. The reconstruction notes now say that a file edited together
+  with its digests would still match.
+- **Copy link is not offered for an address only this computer can reach**
+  (localhost, loopback, private and link-local hosts). The story page explains
+  how to share a recording instead.
+
 ## 0.4.1: unreleased (prepared 2026-11-27)
 
 Fixes found in a fresh-checkout review of 0.4.0. No story, recording or

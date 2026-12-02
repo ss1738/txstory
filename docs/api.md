@@ -68,7 +68,7 @@ curl -s "$TXSTORY/api/example/ethereum/0xefb65ab1ab71b94063c0ee8e8c7bdde47b808c1
 | 409 | `pending` | Known but not mined; retry later |
 | 422 | `unsupported` | Cannot be explained (e.g. pre-Byzantium receipt) |
 | 429 | `rate-limited` | See `Retry-After` |
-| 502 | `rpc-unavailable` | Every RPC endpoint failed |
+| 502 | `rpc-unavailable`, `export-refused` | Every RPC endpoint failed; or, for `/api/recording`, a configured provider credential would have appeared in the recording, so nothing is returned |
 | 503 | `busy` | No build slot became free in time, or the server is draining. See `Retry-After`. |
 
 **Partial outcomes are not errors.** A `200` story can be incomplete. Check:

@@ -127,6 +127,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .story-title { font-size: clamp(1.5rem, 3.2vw, 2.3rem); letter-spacing: -0.03em; line-height: 1.15; margin: 12px 0 8px; overflow-wrap: anywhere; }
 .hash-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+.share-note { margin: -6px 0 14px; max-width: 70ch; }
+.share-error { color: var(--neg); flex-basis: 100%; }
+.summary-text pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; margin: 8px 0 0; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 0.82rem; }
 .toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; padding: 4px 6px; cursor: pointer; }
 .toggle input { width: 18px; height: 18px; accent-color: var(--accent); }
 .ext { font-size: 0.85rem; }

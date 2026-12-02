@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChainKey } from '../../core/chains.js';
 import type { Interpretation, Story } from '../../core/types.js';
 import { networkName, networks, type ApiError } from '../api.js';
-import { gapConsequences } from '../lib/gaps.js';
+import { gapConsequences, humanGap } from '../lib/gaps.js';
 import { buildEvidenceBundle, buildStoryCardSvg, download } from '../lib/exporters.js';
+import { fetchRecordingText, isApiRecordingHref, isPrivateHost, recordingFileName, RecordingSaveError } from '../lib/share.js';
+import { buildSummaryText } from '../lib/summary.js';
 import { navigate, storyPath } from '../router.js';
 import { useStory } from '../useStory.js';
-import { modeText } from '../lib/dataMode.js';
+import { modeText, type OpenedFile } from '../lib/dataMode.js';
 import { Badge, CopyButton, ExplorerLink, StoryCtx, useStoryUi, type StoryUi } from './common.js';
 import { Evidence } from './Evidence.js';
 import { Flow } from './Flow.js';
@@ -37,8 +39,11 @@ function readExactPref(): boolean {
 /** Where "Copy link" and "Download recording" point; null hides the action. */
 export interface StoryLinks { share: string | null; recording: string | null }
 
-export function StoryLoaded({ story, loadingFull, enrichError, focus, headingRef, onRetry, links, before }: { story: Story; loadingFull: boolean; enrichError?: string; focus: string | null; headingRef: React.RefObject<HTMLHeadingElement | null>; onRetry: () => void; links?: StoryLinks; before?: React.ReactNode }) {
-  const share = links ? links.share : window.location.origin + storyPath(story.chain, story.hash, story.mode !== 'live' && window.location.pathname.startsWith('/example/'));
+export function StoryLoaded({ story, loadingFull, enrichError, focus, headingRef, onRetry, links, before, summaryContext, openedFile }: { story: Story; loadingFull: boolean; enrichError?: string; focus: string | null; headingRef: React.RefObject<HTMLHeadingElement | null>; onRetry: () => void; links?: StoryLinks; before?: React.ReactNode; summaryContext?: readonly string[]; openedFile?: OpenedFile }) {
+  const address = links ? links.share : window.location.origin + storyPath(story.chain, story.hash, story.mode !== 'live' && window.location.pathname.startsWith('/example/'));
+  // An address on this computer or its network means nothing to anyone else, so it is not offered as a link to share.
+  const addressIsLocal = !!address && isPrivateHost(window.location.hostname);
+  const share = addressIsLocal ? null : address;
   const recordingHref = links ? links.recording : `/api/recording/${story.chain}/${story.hash}`;
   // Transient source failures (timeouts, HTTP 5xx/429) can succeed on retry; recorded stories cannot change.
   // Replayed (recorded or synthetic) stories cannot change on retry.
@@ -57,7 +62,8 @@ export function StoryLoaded({ story, loadingFull, enrichError, focus, headingRef
     history.replaceState(null, '', url.pathname + url.search);
   }, []);
   const setHighlight = useCallback((ids: string[]) => setHighlightState(new Set(ids)), []);
-  const ui: StoryUi = useMemo(() => ({ story, exact, setExact, selected, select, highlight, setHighlight }), [story, exact, setExact, selected, select, highlight, setHighlight]);
+  const ui: StoryUi = useMemo(() => ({ story, exact, setExact, selected, select, highlight, setHighlight, ...(openedFile ? { openedFile } : {}) }), [story, exact, setExact, selected, select, highlight, setHighlight, openedFile]);
+  const summary = useMemo(() => buildSummaryText(story, summaryContext, openedFile), [story, summaryContext, openedFile]);
   const chain = story.network;
   const lead = story.interpretations[0];
   // In the fast stage explorer data has not been requested yet; that is loading, not a gap.
@@ -70,7 +76,7 @@ export function StoryLoaded({ story, loadingFull, enrichError, focus, headingRef
           <span className="eyebrow">{chain.name}</span>
           <Badge tone={story.outcome === 'success' ? 'ok' : 'bad'}>{story.outcome === 'success' ? 'Succeeded' : 'Reverted'}</Badge>
           <span className="small muted">Block {story.block.number}{story.block.timestamp ? ` · ${formatTime(story.block.timestamp)}` : ''}</span>
-          <Badge tone={story.mode === 'live' ? 'neutral' : story.mode === 'synthetic' ? 'warn' : 'info'} title={modeText(story).title}>{modeText(story).badge}</Badge>
+          <Badge tone={story.mode === 'live' ? 'neutral' : story.mode === 'synthetic' ? 'warn' : 'info'} title={modeText(story, openedFile).title}>{modeText(story, openedFile).badge}</Badge>
         </div>
 
         <h1 ref={headingRef} tabIndex={-1} className="story-title">{lead?.headline ?? 'Transaction'}</h1>
@@ -87,11 +93,25 @@ export function StoryLoaded({ story, loadingFull, enrichError, focus, headingRef
 
         <div className="actions" role="group" aria-label="Share and export">
           {share && <CopyButton value={share} label="Copy link" />}
-          <button type="button" className="btn-ghost btn-xs" onClick={() => download(`txstory-${story.chain}-${story.hash.slice(0, 10)}-evidence.json`, 'application/json', JSON.stringify(buildEvidenceBundle(story), null, 2))}>Download evidence (.json)</button>
-          <button type="button" className="btn-ghost btn-xs" onClick={() => download(`txstory-${story.chain}-${story.hash.slice(0, 10)}.svg`, 'image/svg+xml', buildStoryCardSvg(story))}>Download story card (.svg)</button>
-          {recordingHref && <a className="btn-ghost btn-xs" href={recordingHref} download={`txstory-${story.chain}-${story.hash.slice(0, 10)}.recording.json`} title="Every provider response this analysis used; replay offline with `txstory replay <file>`">Download recording (.json)</a>}
+          <CopyButton value={summary} label="Copy summary" />
+          <button type="button" className="btn-ghost btn-xs" onClick={() => download(`txstory-${story.chain}-${story.hash.slice(0, 10)}-evidence.json`, 'application/json', JSON.stringify(buildEvidenceBundle(story, undefined, openedFile), null, 2))}>Download evidence (.json)</button>
+          <button type="button" className="btn-ghost btn-xs" onClick={() => download(`txstory-${story.chain}-${story.hash.slice(0, 10)}.svg`, 'image/svg+xml', buildStoryCardSvg(story, openedFile))}>Download story card (.svg)</button>
+          {recordingHref && (isApiRecordingHref(recordingHref)
+            ? <SaveRecordingButton href={recordingHref} chain={story.chain} hash={story.hash} />
+            : <a className="btn-ghost btn-xs" href={recordingHref} download={recordingFileName(story.chain, story.hash)} title="Every provider response this analysis used; replay offline with `txstory replay <file>`">Download recording (.json)</a>)}
           <label className="toggle"><input type="checkbox" checked={exact} onChange={(e) => setExact(e.target.checked)} /> Exact amounts</label>
         </div>
+        {recordingHref && (
+          <p className="small muted share-note" data-testid="share-note">
+            {addressIsLocal && 'The address in your browser works only on this computer. '}
+            To share this result, download the recording and send the file. It holds the provider responses exactly as received, so check it before you send it. The person you send it to opens it on the Open recording page of TxStory, or runs <code>npm run -s txstory -- replay</code> with the file name.
+          </p>
+        )}
+
+        <details className="sub-details summary-text">
+          <summary>Summary text</summary>
+          <pre tabIndex={0} aria-label="Summary text to copy" data-testid="summary-text">{summary}</pre>
+        </details>
 
         {loadingFull && <p className="banner banner-info" role="status"><span className="spinner" aria-hidden="true" /> Showing what the chain reports. Loading explorer labels, value moved inside execution, and the balance cross-check…</p>}
         {enrichError && <p className="banner banner-warn" role="status">The explorer cross-check could not be completed: {enrichError} The story below is shown without it. <button type="button" className="btn-ghost btn-xs" onClick={onRetry}>Retry</button></p>}
@@ -111,6 +131,29 @@ export function StoryLoaded({ story, loadingFull, enrichError, focus, headingRef
         <Evidence />
       </div>
     </StoryCtx.Provider>
+  );
+}
+
+/** Fetches the recording, saves it only if the server returned one, and says in the page when it did not. */
+function SaveRecordingButton({ href, chain, hash }: { href: string; chain: string; hash: string }) {
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+  const save = async () => {
+    if (state.busy) return; // one request per click, however fast the clicks come
+    setState({ busy: true, error: null });
+    try {
+      download(recordingFileName(chain, hash), 'application/json', await fetchRecordingText(href));
+      setState({ busy: false, error: null });
+    } catch (e) {
+      setState({ busy: false, error: e instanceof RecordingSaveError ? e.message : 'The recording could not be saved.' });
+    }
+  };
+  return (
+    <>
+      <button type="button" className="btn-ghost btn-xs" disabled={state.busy} aria-busy={state.busy} onClick={() => { void save(); }} title="Every provider response this analysis used; replay offline with `txstory replay <file>`">
+        {state.busy ? 'Preparing recording…' : 'Download recording (.json)'}
+      </button>
+      {state.error && <span role="alert" className="small share-error">Recording not saved: {state.error}</span>}
+    </>
   );
 }
 
@@ -153,10 +196,6 @@ const CONFIDENCE_TEXT: Record<Interpretation['confidence'], { label: string; ton
 function ConfidenceBadge({ confidence }: { confidence: Interpretation['confidence'] }) {
   const t = CONFIDENCE_TEXT[confidence];
   return <Badge tone={t.tone} title={t.title}>{t.label}</Badge>;
-}
-
-function humanGap(k: string) {
-  return ({ nativeInternal: 'internal native transfers', explorerTokenTransfers: 'explorer transfer list', stateChanges: 'explorer cross-check', tokenMetadata: 'token metadata', logs: 'logs', tokenTransfers: 'token transfers' } as Record<string, string>)[k] ?? k;
 }
 
 function formatTime(iso: string) {

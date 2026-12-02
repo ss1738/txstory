@@ -268,11 +268,11 @@ function ParticipantsView() {
 }
 
 function SourcesView() {
-  const { story } = useStoryUi();
+  const { story, openedFile } = useStoryUi();
   return (
     <div>
       <p className="small">
-        {modeText(story).sources}{' '}
+        {modeText(story, openedFile).sources}{' '}
         SHA-256 digests identify the exact bodies used. Provider responses are trusted as reported; nothing here is a cryptographic proof.
       </p>
       <div className="table-wrap">
