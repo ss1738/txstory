@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { ReconstructionReport } from '../../engine/reconstruct.js';
 import type { Reconstruction } from '../lib/replay.js';
+import { recordingSummaryLines } from '../lib/summary.js';
 import { navigate } from '../router.js';
 import { Badge } from './common.js';
 import { StoryLoaded } from './StoryView.js';
@@ -38,7 +39,7 @@ export function OpenRecordingPage() {
   const onDrop = (e: DragEvent) => { e.preventDefault(); setDragging(false); void open(e.dataTransfer.files[0]); };
 
   if (load.status === 'done') {
-    return <ReconstructedStory value={load.value} sourceLabel={`File: ${load.name}`} recordingHref={null} onReset={() => { setLoad({ status: 'idle' }); }} />;
+    return <ReconstructedStory value={load.value} sourceLabel={`File: ${load.name}`} recordingHref={null} userFile onReset={() => { setLoad({ status: 'idle' }); }} />;
   }
   return (
     <div className="page prose">
@@ -110,7 +111,7 @@ export function ShippedExamplePage({ chain, hash, focus }: { chain: string; hash
   );
 }
 
-function ReconstructedStory({ value: initial, sourceLabel, recordingHref, focus = null, onReset }: { value: Reconstruction; sourceLabel: string; recordingHref: string | null; focus?: string | null; onReset?: () => void }) {
+function ReconstructedStory({ value: initial, sourceLabel, recordingHref, userFile = false, focus = null, onReset }: { value: Reconstruction; sourceLabel: string; recordingHref: string | null; /** True for a file the user supplied, false for an example bundled with TxStory. */ userFile?: boolean; focus?: string | null; onReset?: () => void }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [value, setValue] = useState(initial);
   const [abiState, setAbiState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
@@ -128,7 +129,9 @@ function ReconstructedStory({ value: initial, sourceLabel, recordingHref, focus 
     }
   };
   const { report, result } = value;
-  const panel = <ReconstructionPanel report={report} sourceLabel={sourceLabel} onReset={onReset} abi={{ ...abiState, onFiles: (f) => { void rebuild(f); } }} />;
+  const summaryContext = useMemo(() => recordingSummaryLines(report, userFile), [report, userFile]);
+  const openedFile = useMemo(() => (userFile ? { origin: report.recording.origin } : undefined), [userFile, report.recording.origin]);
+  const panel = <ReconstructionPanel report={report} sourceLabel={sourceLabel} userFile={userFile} onReset={onReset} abi={{ ...abiState, onFiles: (f) => { void rebuild(f); } }} />;
   if (result.kind !== 'ok') {
     return (
       <div className="page">
@@ -137,7 +140,7 @@ function ReconstructedStory({ value: initial, sourceLabel, recordingHref, focus 
       </div>
     );
   }
-  return <StoryLoaded story={result.story} loadingFull={false} focus={focus} headingRef={headingRef} onRetry={() => undefined} links={{ share: null, recording: recordingHref }} before={panel} />;
+  return <StoryLoaded story={result.story} loadingFull={false} focus={focus} headingRef={headingRef} onRetry={() => undefined} links={{ share: null, recording: recordingHref }} before={panel} summaryContext={summaryContext} {...(openedFile ? { openedFile } : {})} />;
 }
 
 const VERDICT: Record<ReconstructionReport['verdict'], { tone: 'ok' | 'warn' | 'bad' | 'neutral'; label: string }> = {
@@ -149,7 +152,7 @@ const VERDICT: Record<ReconstructionReport['verdict'], { tone: 'ok' | 'warn' | '
 
 interface AbiControl { busy: boolean; error: string | null; onFiles: (files: File[]) => void }
 
-export function ReconstructionPanel({ report, sourceLabel, onReset, abi }: { report: ReconstructionReport; sourceLabel: string; onReset?: (() => void) | undefined; abi?: AbiControl }) {
+export function ReconstructionPanel({ report, sourceLabel, userFile = false, onReset, abi }: { report: ReconstructionReport; sourceLabel: string; userFile?: boolean; onReset?: (() => void) | undefined; abi?: AbiControl }) {
   const r = report.recording;
   const v = report.differsOnlyByUserAbis ? { tone: 'info' as const, label: 'Decoded with your ABIs' } : VERDICT[report.verdict];
   const yesNo = (b: boolean | null) => (b === null ? 'not stored' : b ? 'same' : 'different');
@@ -162,7 +165,7 @@ export function ReconstructionPanel({ report, sourceLabel, onReset, abi }: { rep
       <p className="small">{report.notes[0]}</p>
       <dl className="kv recon-kv">
         <div><dt>Source</dt><dd>{sourceLabel}</dd></div>
-        <div><dt>Origin</dt><dd>{ORIGIN[r.origin]}</dd></div>
+        <div><dt>Origin</dt><dd>{userFile ? (r.origin === 'unspecified' ? ORIGIN[r.origin] : `The file says: ${ORIGIN[r.origin]}. TxStory cannot confirm this.`) : ORIGIN[r.origin]}</dd></div>
         <div><dt>Recorded</dt><dd>{r.recordedAt}{r.recorder ? ` by ${r.recorder}` : ''}</dd></div>
         <div><dt>Captured</dt><dd>{r.exchanges.total} responses ({r.exchanges.rpc} RPC, {r.exchanges.explorer} explorer){r.providers.length ? ` from ${r.providers.join(', ')}` : ''}</dd></div>
         <div><dt>Engine</dt><dd>recorded with {r.engineVersion ? `TxStory ${r.engineVersion}` : 'an unknown version'}; rebuilt with TxStory {report.engine.version} (story schema {report.engine.storySchema})</dd></div>

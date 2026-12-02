@@ -4,6 +4,90 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
+## Unreleased
+
+**Fixed**
+
+- **Download recording reports failures.** The browser now fetches the
+  recording and saves it only when the server returned one. A rate limit, a
+  provider failure or a stopped server shows a message in the page instead of
+  an error response being saved as a `.recording.json` file. The saved file is
+  the bare recording rather than the API wrapper, repeated clicks send one
+  request, and `replay` and Open recording read it as before.
+- **The story card says when evidence is missing, and whose balances it shows.**
+  A card for a story with incomplete sources, such as a Base transaction whose
+  explorer refused the request, carries a "Partial data" line naming the most
+  consequential gaps first. Its net-change section is labelled as the
+  transaction sender's, which can differ from the account a headline describes.
+  A long headline shrinks to fit the card and a long sender label is shortened
+  while the address stays. A card made before the explorer stage has loaded
+  says that the analysis is still loading and the card is incomplete.
+- **Evidence bundle `appVersion`** reports the running TxStory version
+  (it was fixed at `0.2.0`). `docs/formats.md` lists the bundle's real fields.
+- **Credentials are checked at export.** Before a recording is returned or
+  written, TxStory looks for the configured explorer key and the secret parts of
+  non-trusted endpoint URLs anywhere in it, including successful response
+  bodies, which scrubbing leaves alone. If one is found, nothing is exported:
+  `txstory record` exits 1 and writes no file, and `/api/recording` answers 502
+  `export-refused`. The message names where the value appeared, not the value.
+  The check covers only the credentials TxStory is configured with and only
+  values long enough to be distinctive. It does not scan files you open or
+  import, and it does not guarantee a recording is free of secrets.
+- **Copy summary.** A short plain-text summary of a story for pasting: network,
+  hash, outcome, the interpretation with its confidence, the fee, and what is
+  missing or uncertain. For an opened recording it adds the digest check and
+  says a match does not show the providers returned those responses. Text from
+  providers or files is reduced to single lines first. A summary copied before
+  the explorer data has loaded says so, instead of reading as complete.
+- **A file you open is labelled by what it states.** A recording you open is
+  badged "Opened file, says captured live", "says local devnet", "says
+  synthetic" or "origin not stated" rather than "Recorded example" or
+  "Synthetic example". The card footer, the evidence bundle notice, the Sources
+  note, the summary and the panel's Origin row use the same wording. TxStory
+  cannot confirm what a file says about its origin. Bundled examples and live
+  lookups are labelled as before.
+- **Opening files.** A file saved with a byte order mark opens. An embedded
+  story whose rows are not objects is rejected with the row named, instead of
+  a raw error. A recording whose responses belong to another transaction says
+  the file does not hold what that transaction needs, and no longer says to try
+  again shortly. The reconstruction notes now say that a file edited together
+  with its digests would still match.
+- **Copy link is not offered for addresses other people usually cannot reach**:
+  localhost, loopback, private and link-local addresses, shared address space
+  (100.64.0.0/10, which Tailscale uses) and Tailscale `*.ts.net` names. The
+  story page explains how to share a recording instead. This is a list of
+  recognised cases, not a test of public reachability: for any other hostname
+  TxStory cannot tell whether someone else can open the link.
+
+**API and output changes**
+
+- Library: `recordAnalysis` throws `RecordingRefusedError` instead of returning
+  a recording that would contain a configured credential. New exports:
+  `RecordingRefusedError` and `findCredentialLeak`.
+- HTTP: `GET /api/recording/{network}/{hash}` can answer 502 `export-refused`
+  (listed in `/api/openapi.json`).
+- CLI: `txstory record` exits 1 and writes no file in that case.
+- The evidence bundle's `appVersion` value changes; its `formatVersion` does not.
+- The text of the reconstruction report's `notes` changes. Its fields do not.
+- Story, recording and evidence-bundle format versions are unchanged, and the
+  shipped recordings keep their digests.
+
+**Remaining limits**
+
+- There is no hosted viewer, lookup service or public storage. A person you send
+  a recording to needs a local TxStory (the Open recording page, or
+  `txstory replay`).
+- The export check covers only the credentials TxStory is configured with, and
+  only values long enough to be distinctive. It does not scan files you open, and
+  it does not guarantee that a recording is free of secrets.
+- Matching digests show that a file agrees with itself. They do not show who made
+  it, that the providers returned those responses, or that the chain data is
+  true.
+- The card's net-change section is always the transaction sender's, which can
+  differ from the account a headline describes.
+- For a recording whose responses belong to another transaction, the note that
+  some recorded exchanges were not requested can mislead.
+
 ## 0.4.1: unreleased (prepared 2026-11-27)
 
 Fixes found in a fresh-checkout review of 0.4.0. No story, recording or

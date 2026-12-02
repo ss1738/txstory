@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { amountCompact, amountExact } from '../../core/format.js';
 import { checksumAddress, shortAddress } from '../../core/hex.js';
 import type { Provenance, Story } from '../../core/types.js';
+import type { OpenedFile } from '../lib/dataMode.js';
 
 export interface StoryUi {
   story: Story;
@@ -11,6 +12,8 @@ export interface StoryUi {
   select: (id: string | null, opts?: { scroll?: boolean }) => void;
   highlight: Set<string>; // evidence ids to highlight
   setHighlight: (ids: string[]) => void;
+  /** Set when the story was rebuilt from a recording file the user supplied. */
+  openedFile?: OpenedFile;
 }
 
 export const StoryCtx = createContext<StoryUi | null>(null);

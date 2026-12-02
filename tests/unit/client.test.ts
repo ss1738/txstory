@@ -1,7 +1,9 @@
 import { describe, expect, it, beforeAll } from 'vitest';
 import { parseLookupInput } from '../../src/core/lookupInput.js';
+import { shortAddress } from '../../src/core/hex.js';
 import { layoutGraph, NODE_H, NODE_W } from '../../src/client/lib/graph.js';
-import { buildEvidenceBundle, buildStoryCardSvg, xmlEscape } from '../../src/client/lib/exporters.js';
+import { buildEvidenceBundle, buildStoryCardSvg, fitItems, headlineFontSize, partialDataSummary, xmlEscape } from '../../src/client/lib/exporters.js';
+import { ENGINE_VERSION } from '../../src/engine/defaults.js';
 import { parseRoute } from '../../src/client/router.js';
 import { assembleStory } from '../../src/engine/analyze.js';
 import { loadConfig } from '../../src/server/config.js';
@@ -72,7 +74,7 @@ describe('exports', () => {
     const fake = {
       chain: 'ethereum', outcome: 'success', hash: H, block: { number: '1' }, mode: 'recorded', generatedAt: '2026-01-01T00:00:00Z',
       network: { key: 'ethereum', chainId: 1, name: 'Ethereum', nativeSymbol: 'ETH', explorerUi: 'https://eth.blockscout.com', builtin: true },
-      tx: { from: '0x' + '1'.repeat(40) }, ledger: [], participants: {}, assets: {}, sources: [],
+      tx: { from: '0x' + '1'.repeat(40) }, ledger: [], participants: {}, assets: {}, sources: [], stage: 'full', completeness: {},
       interpretations: [{ headline: '</text><script>alert(1)</script>', confidence: 'heuristic' }],
     } as unknown as Story;
     const svg = buildStoryCardSvg(fake);
@@ -86,10 +88,92 @@ describe('exports', () => {
     expect(svg2).toContain('Explorer summary (not verified by TxStory)');
     expect(svg2).not.toContain('Decoded from chain data');
   });
+  it('says on the card when evidence is missing, and stays silent when it is complete or still loading', () => {
+    const base = {
+      chain: 'ethereum', outcome: 'success', hash: H, block: { number: '1' }, mode: 'live', generatedAt: '2026-01-01T00:00:00Z',
+      network: { key: 'base', chainId: 8453, name: 'Base', nativeSymbol: 'ETH', explorerUi: null, builtin: true },
+      tx: { from: '0x' + '1'.repeat(40) }, ledger: [], participants: {}, assets: {}, sources: [],
+      interpretations: [{ headline: 'Sent USDC', confidence: 'decoded' }],
+    };
+    const gappy = { logs: 'complete', stateChanges: 'unavailable', nativeInternal: 'unavailable' };
+    const partial = buildStoryCardSvg({ ...base, stage: 'full', completeness: gappy } as unknown as Story);
+    expect(partial).toContain('Partial data: this card may be incomplete.');
+    expect(partial).toContain('explorer cross-check: unavailable');
+    expect(partial).toContain('internal native transfers: unavailable');
+    expect(partial).not.toContain('logs: complete');
+    expect(buildStoryCardSvg({ ...base, stage: 'full', completeness: { logs: 'complete' } } as unknown as Story)).not.toContain('Partial data');
+    // In the fast stage explorer data has not been requested yet, which is loading, not a gap.
+    expect(buildStoryCardSvg({ ...base, stage: 'fast', completeness: gappy } as unknown as Story)).not.toContain('Partial data');
+    expect(partialDataSummary({ stage: 'full', completeness: gappy } as unknown as Story)).toBe('internal native transfers: unavailable · explorer cross-check: unavailable');
+    // The gaps that change what a reader can conclude lead, whatever order the story lists them in.
+    const crowded = { explorerTokenTransfers: 'unavailable', tokenMetadata: 'partial', stateChanges: 'unavailable', nativeInternal: 'unavailable', trace: 'unavailable' };
+    expect(partialDataSummary({ stage: 'full', completeness: crowded } as unknown as Story))
+      .toBe('internal native transfers: unavailable · explorer cross-check: unavailable · explorer transfer list: unavailable · token metadata: partial · trace: unavailable');
+    const card = buildStoryCardSvg({ ...base, stage: 'full', completeness: crowded } as unknown as Story);
+    expect(card).toContain('internal native transfers: unavailable · explorer cross-check: unavailable · and 3 more');
+  });
+  it('states that the net change is the transaction sender\'s, which the headline may not be about', () => {
+    const sender = '0x' + '1'.repeat(40);
+    const story = {
+      chain: 'ethereum', outcome: 'success', hash: H, block: { number: '1' }, mode: 'live', generatedAt: '2026-01-01T00:00:00Z', stage: 'full', completeness: {},
+      network: { key: 'ethereum', chainId: 1, name: 'Ethereum', nativeSymbol: 'ETH', explorerUi: null, builtin: true },
+      tx: { from: sender }, ledger: [], participants: {}, assets: {}, sources: [],
+      interpretations: [{ headline: '0x2222…2222 sent 5 USDC to 0x3333…3333', confidence: 'decoded' }],
+    } as unknown as Story;
+    const svg = buildStoryCardSvg(story);
+    expect(svg).toContain(`Net change for the transaction sender ${shortAddress(sender)}`);
+    expect(svg).toContain('The account that sent the transaction. The headline may describe other accounts.');
+    expect(svg).not.toContain('Net change for sender');
+  });
+  it('a card made during the fast stage says the analysis is still loading and the card is incomplete', () => {
+    const base = {
+      chain: 'ethereum', outcome: 'success', hash: H, block: { number: '1' }, mode: 'live', generatedAt: '2026-01-01T00:00:00Z',
+      network: { key: 'ethereum', chainId: 1, name: 'Ethereum', nativeSymbol: 'ETH', explorerUi: null, builtin: true },
+      tx: { from: '0x' + '1'.repeat(40) }, ledger: [], participants: {}, assets: {}, sources: [],
+      interpretations: [{ headline: 'Sent 1 ETH', confidence: 'decoded' }],
+    };
+    const gappy = { logs: 'complete', stateChanges: 'unavailable' };
+    const fast = buildStoryCardSvg({ ...base, stage: 'fast', completeness: gappy } as unknown as Story);
+    expect(fast).toContain('Still loading: this card is incomplete.');
+    expect(fast).toContain('Explorer data, value moved inside execution and the balance cross-check have not been fetched yet.');
+    expect(fast).not.toContain('Partial data');
+    const full = buildStoryCardSvg({ ...base, stage: 'full', completeness: gappy } as unknown as Story);
+    expect(full).toContain('Partial data: this card may be incomplete.');
+    expect(full).not.toContain('Still loading');
+    const complete = buildStoryCardSvg({ ...base, stage: 'full', completeness: { logs: 'complete' } } as unknown as Story);
+    expect(complete).not.toContain('Still loading');
+    expect(complete).not.toContain('Partial data');
+  });
+  it('shrinks the headline only when it would run past the card, and keeps the sender address when its label is long', () => {
+    expect(headlineFontSize(21)).toBe(36);
+    expect(headlineFontSize(51)).toBe(36);
+    expect(headlineFontSize(57)).toBeLessThan(36);
+    expect(headlineFontSize(75)).toBeGreaterThanOrEqual(24);
+    expect(headlineFontSize(1000)).toBe(24);
+    const sender = '0x' + 'a'.repeat(40);
+    const story = {
+      chain: 'ethereum', outcome: 'success', hash: H, block: { number: '1' }, mode: 'live', generatedAt: '2026-01-01T00:00:00Z', stage: 'full', completeness: {},
+      network: { key: 'ethereum', chainId: 1, name: 'Ethereum', nativeSymbol: 'ETH', explorerUi: null, builtin: true },
+      tx: { from: sender }, ledger: [], participants: { [sender]: { ens: 'W'.repeat(60), labels: [] } }, assets: {}, sources: [],
+      interpretations: [{ headline: 'Exchange-like: 123,456,789.123456 WETH out, 987,654,321.654321 DAI in', confidence: 'heuristic' }],
+    } as unknown as Story;
+    const svg = buildStoryCardSvg(story);
+    expect(svg).toContain(`${'W'.repeat(19)}… (${shortAddress(sender)})`);
+    expect(svg).not.toContain('W'.repeat(21));
+    expect(svg).toMatch(/font-size="(2[4-9]|3[0-5])" font-weight="650"[^>]*>Exchange-like/);
+  });
+  it('fits whole gap items on the card line and counts the rest, never cutting an item', () => {
+    const items = ['internal native transfers: unavailable', 'explorer transfer list: unavailable', 'explorer cross-check: unavailable', 'trace: unavailable'];
+    expect(fitItems(items.slice(0, 2), 105)).toBe(items.slice(0, 2).join(' · '));
+    const fitted = fitItems(items, 105);
+    expect(fitted).toBe('internal native transfers: unavailable · explorer transfer list: unavailable · and 2 more');
+    expect(fitted.length).toBeLessThanOrEqual(105 + ' · and 2 more'.length);
+  });
   it('labels recorded bundles as recorded', () => {
     const b = buildEvidenceBundle({ mode: 'recorded', sources: [], generatedAt: '2026-01-01T00:00:00Z' } as unknown as Story, '2026-01-01T00:00:00Z');
     expect(b.notice[0]).toMatch(/RECORDED/);
     expect(b.format).toBe('txstory-evidence-bundle');
+    expect(b.appVersion).toBe(ENGINE_VERSION);
   });
 });
 

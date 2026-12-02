@@ -25,7 +25,7 @@ import { BUILTIN_CHAIN_KEYS, getChain, isChainKey, parseChainFile, registerChain
 import { isTxHash } from '../core/hex.js';
 import type { Story } from '../core/types.js';
 import { assembleStory, type AssembleOptions, type StoryResult } from './analyze.js';
-import { ENGINE_VERSION, recordingEndpoints, secretFragments, shareableUrlMapper, type ChainEndpoints, type EngineConfig } from './defaults.js';
+import { ENGINE_VERSION, isDistinctiveSecret, recordingEndpoints, secretFragments, shareableUrlMapper, type ChainEndpoints, type EngineConfig } from './defaults.js';
 import { FIXTURE_SCHEMA_V1, FIXTURE_SCHEMA_V2, NOT_RECORDED, RecordingTransport, replayTransport, scrubbingTransport, sha256Hex, type FixtureFile, type Transport, type TransportRequest } from './transport.js';
 
 export const RECORDING_SCHEMA_V3 = 'txstory-fixture-v3';
@@ -78,6 +78,29 @@ export function evidenceDigest(story: Story): string {
   return sha256Hex(story.sources.map((s) => `${s.kind}|${s.method}|${s.url}|${s.httpStatus ?? ''}|${s.sha256 ?? ''}`).sort().join('\n'));
 }
 
+/** Thrown instead of returning a recording that would carry a configured credential. */
+export class RecordingRefusedError extends Error {}
+
+/**
+ * Where, if anywhere, a configured credential appears in a finished recording.
+ * Describes the location only; the credential itself is never put in the message.
+ * Scrubbing already covers URLs, error text and transport failures. This is the
+ * last check, and it also covers a provider that echoes a credential in a
+ * successful response, which scrubbing leaves alone so evidence digests stay true.
+ */
+export function findCredentialLeak(recording: Recording, fragments: readonly string[]): string | null {
+  if (fragments.length === 0) return null;
+  const hit = (text: string | undefined) => text !== undefined && fragments.some((f) => text.includes(f));
+  for (const e of Object.values(recording.exchanges)) {
+    if (hit(e.url)) return `the request URL of ${e.method ?? e.kind} (${e.provider})`;
+    if (hit(e.text)) return `a provider response (${e.method ?? e.kind} from ${e.provider})`;
+    if (hit(e.failure)) return `a failure note (${e.method ?? e.kind} from ${e.provider})`;
+  }
+  if (hit(JSON.stringify(recording.endpoints ?? null)) || hit(recording.description) || hit(recording.recorder)) return 'the recording metadata';
+  if (recording.output?.story && hit(JSON.stringify(recording.output.story))) return 'the embedded story';
+  return null;
+}
+
 /** Record an analysis: run it through a RecordingTransport and capture everything needed to replay it. */
 export async function recordAnalysis(chain: string, hash: string, live: Transport, config: EngineConfig, opts: AssembleOptions & { description?: string; embedStory?: boolean; origin?: NonNullable<Recording['origin']>; recorder?: string } = {}): Promise<{ result: StoryResult; recording: Recording }> {
   const ep = config.endpoints[chain];
@@ -85,7 +108,8 @@ export async function recordAnalysis(chain: string, hash: string, live: Transpor
   // The recording stores only shareable URLs and scrubbed error text; request keys use the shareable URLs.
   const trusted = config.trustedEndpointUrls ?? [];
   const shareable = shareableUrlMapper(ep, trusted);
-  const recorder = new RecordingTransport(scrubbingTransport(live, secretFragments(ep, config.explorerApiKey, trusted)), shareable);
+  const fragments = secretFragments(ep, config.explorerApiKey, trusted);
+  const recorder = new RecordingTransport(scrubbingTransport(live, fragments), shareable);
   const result = await assembleStory(chain, hash, recorder, config, opts);
   const net = CHAINS[chain]!;
   const recording: Recording = {
@@ -106,11 +130,14 @@ export async function recordAnalysis(chain: string, hash: string, live: Transpor
     },
     exchanges: recorder.exchanges,
   };
+  const leak = findCredentialLeak(recording, fragments.filter(isDistinctiveSecret));
+  if (leak) throw new RecordingRefusedError(`Not exported: a configured provider credential appears in ${leak}. Nothing was written. Use a different provider, or share the story card or a summary instead.`);
   return { result, recording };
 }
 
 /** Parse and validate recording text (bounded size, strict shape). Used for files and browser imports. */
 export function parseRecording(text: string): Recording {
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // a byte order mark, as some editors save one
   if (text.length > MAX_RECORDING_BYTES) throw new Error(`recording is larger than ${MAX_RECORDING_BYTES} bytes`);
   let json: unknown;
   try { json = JSON.parse(text); } catch (e) { throw new Error(`recording is not valid JSON (${e instanceof Error ? e.message : 'parse error'})`); }
@@ -172,6 +199,10 @@ export function validateRecording(json: unknown): Recording {
     if (o.story !== undefined) {
       const st = o.story as Record<string, unknown>;
       if (typeof st !== 'object' || st === null || !Array.isArray(st.ledger) || !Array.isArray(st.sources) || !Array.isArray(st.movements)) fail('output.story');
+      for (const part of ['ledger', 'sources', 'movements'] as const) {
+        const i = (st[part] as unknown[]).findIndex((row) => typeof row !== 'object' || row === null || Array.isArray(row));
+        if (i !== -1) fail(`output.story.${part}[${i}] is not an object`);
+      }
     }
   }
   if (r.origin !== undefined && r.origin !== 'captured' && r.origin !== 'local-devnet' && r.origin !== 'synthetic') fail('origin');

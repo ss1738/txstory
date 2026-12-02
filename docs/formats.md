@@ -53,7 +53,7 @@ generator (`scripts/synthetic-fixtures.ts`).
 | `options` | `{trace}`. v1/v2 recordings have no traces, so replay uses `off`. |
 | `config` | `{maxExplorerPages, maxTokenMetadataCalls, explorerApiKeyUsed}`. The key itself is never stored. |
 | `network` | The network definition, for custom networks (validated on read). Replay analyses the recording with exactly this definition, independently of other recordings and of networks registered under the same key. |
-| `exchanges` | Keyed by request digest: `{kind, provider, method, url (shareable form), body, httpStatus, retrievedAt, failure?, text}`. `text` is the **full response body**; error bodies have known credential fragments replaced with `REDACTED`. |
+| `exchanges` | Keyed by request digest: `{kind, provider, method, url (shareable form), body, httpStatus, retrievedAt, failure?, text}`. `text` is the **full response body**; error bodies have known credential fragments replaced with `REDACTED`. Export refuses if a configured credential appears anywhere (see [configuration](configuration.md#provider-urls-in-shareable-output)); an imported file is not scanned. |
 | `output` | `{stage, kind, storySha256, evidenceSha256, story?}`. `story` is present only with `--embed-story`, or from `/api/recording`. |
 
 What a recording is enough for:
@@ -84,7 +84,15 @@ CLI, the server and the browser):
   recording cannot request unbounded work;
 - treats URLs in a recording as data. Replay never uses the network: a request
   the recording cannot answer fails as "not present in the recording";
-- a missing `recordedAt` is reported as `unknown`, not invented.
+- a missing `recordedAt` is reported as `unknown`, not invented;
+- accepts a leading byte order mark, and rejects an embedded story whose
+  `ledger`, `sources` or `movements` contain anything but objects, naming the row.
+
+**What matching digests mean.** The stored digests live in the same file as the
+responses. A match shows that the file agrees with itself and that rebuilding is
+deterministic. A file edited together with its digests would still match, so a
+match does not show who made the file or that the providers returned those
+responses, and it says nothing about whether the chain data is true.
 
 ### Reconstruction report
 
@@ -126,7 +134,9 @@ Investigating `differs`:
 ## Evidence bundle (`formatVersion` 2)
 
 The browser's "Download evidence (.json)" produces `{format:
-"txstory-evidence-bundle", formatVersion: 2, notice, story, sources, …}`.
+"txstory-evidence-bundle", formatVersion: 2, appVersion, exportedAt, notice,
+story}`. `appVersion` is the TxStory version that wrote the file. The provider
+requests are in `story.sources`.
 
 - **Contents:** a report of one analysis, with the story at its current schema
   version (now 3), which consumers should check.

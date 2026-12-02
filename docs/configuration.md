@@ -98,8 +98,23 @@ results that contain fields named `error`, successful explorer responses, and
 malformed 2xx bodies (which the analysis reports as invalid JSON). A body that
 is changed gets a new digest, so recordings and their offline replays agree.
 
+Before a recording is returned or written, TxStory also looks for the
+configured credentials (the explorer API key and the secret parts of
+non-trusted endpoint URLs) anywhere in it, including successful response bodies.
+If one is found, nothing is exported: `txstory record` exits 1 and writes no
+file, and `GET /api/recording/...` answers 502 `export-refused`. The message
+says where the value appeared, never the value. Only distinctive values are
+searched for (8 or more characters, or 6 or more with a digit); a shorter one
+would match ordinary text, so it is covered by scrubbing alone.
+
+This check runs only when TxStory exports a recording it has just made, and
+only for the credentials it is configured with. It does not scan a file you
+open or import, and it cannot find a secret it was never given. No check
+guarantees that a recording is free of secrets.
+
 Limits: a secret shorter than those thresholds can survive in echoed error
-text; successful response bodies are recorded as received; explorer pagination
+text; successful response bodies are recorded as received, and are checked only
+for the credentials this configuration knows about; explorer pagination
 parameters come from explorer responses and are kept; and nothing makes an
 arbitrary provider response or a file you supply safe to share. Check a
 recording before sharing it. Recordings made by earlier versions keep the URLs

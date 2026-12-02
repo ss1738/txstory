@@ -123,6 +123,20 @@ npm run -s txstory -- replay tx.json                        # rebuild offline on
 npm run -s txstory -- replay tx.json --json                 # the same, with a machine-readable report
 ```
 
+To share a result from the browser, use **Download recording** on the story page and
+send the file. Before TxStory exports a recording it looks for the credentials it is
+configured with and refuses to export if one appears. That check does not scan files
+you open, and nothing guarantees a recording is free of secrets, so read a recording
+before you send it. The browser's address is not a sharing link when TxStory runs on your
+own machine, and the page says so. If the recording cannot be prepared (rate limit,
+provider failure, server stopped), the page shows the reason and saves nothing.
+
+**Copy summary** puts a short plain-text summary on the clipboard (network,
+hash, outcome, the labelled interpretation, the fee and what is missing or
+uncertain). For a recording you opened, it also states the digest check and
+that a match does not show the providers returned those responses. The text is
+shown on the page first, under "Summary text".
+
 The browser does the same: **Open recording** in the web UI (or on the static
 site) reads a local file in the page, rebuilds the analysis with the same engine,
 and reports:

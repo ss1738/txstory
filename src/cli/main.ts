@@ -16,7 +16,7 @@ import { parseLookupInput } from '../core/lookupInput.js';
 import type { Story } from '../core/types.js';
 import { analyzeTransaction, type AssembleOptions, type StoryResult } from '../engine/analyze.js';
 import { ENGINE_VERSION, engineConfigFromEnv, loadChainFile, shareableLooseUrl, shareableUrlMapper, type EngineConfig } from '../engine/config.js';
-import { recordAnalysis, replayRecording, validateRecording, type Recording } from '../engine/recording.js';
+import { RecordingRefusedError, recordAnalysis, replayRecording, validateRecording, type Recording } from '../engine/recording.js';
 import { reconstruct, type ReconstructionReport } from '../engine/reconstruct.js';
 import { readRecording, writeRecording } from '../engine/fixture-files.js';
 import { LiveTransport } from '../engine/transport.js';
@@ -281,7 +281,14 @@ async function cmdRecord(pos: string[], f: Flags, io: Io): Promise<number> {
   const target = resolveTarget(pos);
   const config = engineConfig(f, io, target.network);
   const userAbi = loadAbis(f);
-  const { result, recording } = await recordAnalysis(target.network, target.hash, live(config), config, { stage: stageOf(f), embedStory: has(f, 'embed-story'), ...(userAbi ? { userAbi } : {}) });
+  let analysed: Awaited<ReturnType<typeof recordAnalysis>>;
+  try {
+    analysed = await recordAnalysis(target.network, target.hash, live(config), config, { stage: stageOf(f), embedStory: has(f, 'embed-story'), ...(userAbi ? { userAbi } : {}) });
+  } catch (e) {
+    if (e instanceof RecordingRefusedError) throw new CliError('incomplete', e.message);
+    throw e;
+  }
+  const { result, recording } = analysed;
   await writeRecording(out, recording);
   const summary = { file: out, exchanges: Object.keys(recording.exchanges).length, kind: result.kind, storySha256: recording.output?.storySha256 ?? null };
   if (has(f, 'json')) json(io, 'record', { ok: result.kind === 'ok', ...summary });

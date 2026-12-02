@@ -10,7 +10,7 @@ import { CachingTransport, FIXTURE_SCHEMA_V1, FIXTURE_SCHEMA_V2, FIXTURE_SCHEMA_
 import { RecordedTransport } from '../engine/fixture-files.js';
 import type { AssembleOptions } from '../engine/analyze.js';
 import { resolveClient } from './clientIp.js';
-import { recordAnalysis, registerRecordingNetwork, replayRecording, validateRecording, type Recording } from '../engine/recording.js';
+import { RecordingRefusedError, recordAnalysis, registerRecordingNetwork, replayRecording, validateRecording, type Recording } from '../engine/recording.js';
 import { OPENAPI } from './openapi.js';
 import { BoundedCache, RateLimiter, Slots, withDeadline } from './limits.js';
 
@@ -292,7 +292,15 @@ export function createApp(deps: AppDeps): App {
         const slot = await slots.full.acquire(admitted.client);
         if ('refused' in slot) return refuse(slot.refused, 'full');
         try {
-          const { result, recording } = await recordAnalysis(chain, hash, withDeadline(responseCache, now() + config.fullBudgetMs, config.requestTimeoutMs, now), config, { stage: 'full', embedStory: true });
+          let analysed: Awaited<ReturnType<typeof recordAnalysis>>;
+          try {
+            analysed = await recordAnalysis(chain, hash, withDeadline(responseCache, now() + config.fullBudgetMs, config.requestTimeoutMs, now), config, { stage: 'full', embedStory: true });
+          } catch (err) {
+            if (!(err instanceof RecordingRefusedError)) throw err;
+            entry.code = 'export-refused';
+            return json(res, 502, { ok: false, code: 'export-refused', message: err.message });
+          }
+          const { result, recording } = analysed;
           entry.cache = 'built';
           if (result.kind !== 'ok') entry.code = result.kind;
           return json(res, result.kind === 'ok' ? 200 : STATUS_FOR[result.kind], result.kind === 'ok'
