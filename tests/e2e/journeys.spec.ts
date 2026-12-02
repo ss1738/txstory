@@ -269,7 +269,7 @@ test.describe('sharing a result (server mode)', () => {
     await page.goto(`/example/ethereum/${SWAP}`);
     await expect(page.getByRole('button', { name: 'Copy link' })).toHaveCount(0);
     const note = page.getByTestId('share-note');
-    await expect(note).toContainText('works only on this computer');
+    await expect(note).toContainText('may only work on this computer or a private network');
     await expect(note).toContainText('Open recording');
     await expect(note).toContainText('as received');
   });
@@ -325,6 +325,28 @@ test.describe('sharing a result (server mode)', () => {
     const svg = readFileSync((await dl.path())!, 'utf8');
     expect(svg).toContain('Partial data: this card may be incomplete.');
     expect(svg).toContain('explorer cross-check: unavailable');
+  });
+
+  test('a card and a summary made while the analysis is still loading say so, and the finished ones do not', async ({ page }) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await page.route('**/api/example/**', async (route) => {
+      if (new URL(route.request().url()).searchParams.get('stage') === 'full') await gate;
+      await route.continue();
+    });
+    await page.goto(`/example/ethereum/${SWAP}`);
+    await expect(page.locator('.story-title')).toBeVisible();
+    await expect(page.getByText('Showing what the chain reports')).toBeVisible();
+    const [early] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download story card (.svg)' }).click()]);
+    expect(readFileSync((await early.path())!, 'utf8')).toContain('Still loading: this card is incomplete.');
+    await page.getByText('Summary text', { exact: true }).click();
+    expect(await page.getByTestId('summary-text').innerText()).toContain('Still loading: explorer labels');
+
+    release();
+    await expect(page.getByText('Showing what the chain reports')).toBeHidden();
+    const [late] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download story card (.svg)' }).click()]);
+    expect(readFileSync((await late.path())!, 'utf8')).not.toContain('Still loading');
+    expect(await page.getByTestId('summary-text').innerText()).not.toContain('Still loading');
   });
 
   test('the share note fits a phone screen', async ({ page }) => {

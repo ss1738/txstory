@@ -45,13 +45,19 @@ export async function fetchRecordingText(href: string, fetchImpl: typeof fetch =
   return JSON.stringify(recording);
 }
 
-/** Hosts that only the person running TxStory can reach: a link to them is not shareable. */
+/**
+ * Hosts recognised as local, private-network or Tailscale addresses, which other people usually
+ * cannot reach, so a link to them is not offered. This is not a test of public reachability: for
+ * any other hostname TxStory cannot tell whether someone else can open it.
+ */
 export function isPrivateHost(hostname: string): boolean {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === '::1' || h === '0.0.0.0') return true;
+  if (h.endsWith('.ts.net')) return true; // Tailscale names; reachable from a tailnet unless the owner made them public
   if (/^f[cd][0-9a-f]{2}:/.test(h) || h.startsWith('fe80:')) return true;
   const m = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(h);
   if (!m) return false;
   const a = Number(m[1]); const b = Number(m[2]);
-  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254);
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254)
+    || (a === 100 && b >= 64 && b <= 127); // shared address space 100.64.0.0/10, which Tailscale uses
 }

@@ -125,6 +125,25 @@ describe('exports', () => {
     expect(svg).toContain('The account that sent the transaction. The headline may describe other accounts.');
     expect(svg).not.toContain('Net change for sender');
   });
+  it('a card made during the fast stage says the analysis is still loading and the card is incomplete', () => {
+    const base = {
+      chain: 'ethereum', outcome: 'success', hash: H, block: { number: '1' }, mode: 'live', generatedAt: '2026-01-01T00:00:00Z',
+      network: { key: 'ethereum', chainId: 1, name: 'Ethereum', nativeSymbol: 'ETH', explorerUi: null, builtin: true },
+      tx: { from: '0x' + '1'.repeat(40) }, ledger: [], participants: {}, assets: {}, sources: [],
+      interpretations: [{ headline: 'Sent 1 ETH', confidence: 'decoded' }],
+    };
+    const gappy = { logs: 'complete', stateChanges: 'unavailable' };
+    const fast = buildStoryCardSvg({ ...base, stage: 'fast', completeness: gappy } as unknown as Story);
+    expect(fast).toContain('Still loading: this card is incomplete.');
+    expect(fast).toContain('Explorer data, value moved inside execution and the balance cross-check have not been fetched yet.');
+    expect(fast).not.toContain('Partial data');
+    const full = buildStoryCardSvg({ ...base, stage: 'full', completeness: gappy } as unknown as Story);
+    expect(full).toContain('Partial data: this card may be incomplete.');
+    expect(full).not.toContain('Still loading');
+    const complete = buildStoryCardSvg({ ...base, stage: 'full', completeness: { logs: 'complete' } } as unknown as Story);
+    expect(complete).not.toContain('Still loading');
+    expect(complete).not.toContain('Partial data');
+  });
   it('shrinks the headline only when it would run past the card, and keeps the sender address when its label is long', () => {
     expect(headlineFontSize(21)).toBe(36);
     expect(headlineFontSize(51)).toBe(36);

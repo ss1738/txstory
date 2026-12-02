@@ -61,6 +61,16 @@ describe('which addresses can be shared as links', () => {
       expect(isPrivateHost(h), h).toBe(true);
     }
   });
+  it('rejects shared-address-space (CGNAT) addresses and Tailscale names, including their edges', () => {
+    for (const h of ['100.64.0.0', '100.64.0.1', '100.100.100.100', '100.127.255.255', 'laptop.tail1234.ts.net', 'TAILNET.TS.NET', 'fd7a:115c:a1e0::1', '[fd7a:115c:a1e0:ab12::5]']) {
+      expect(isPrivateHost(h), h).toBe(true);
+    }
+  });
+  it('does not treat addresses just outside 100.64.0.0/10 or lookalike names as private', () => {
+    for (const h of ['100.63.255.255', '100.128.0.0', '100.0.0.1', '101.64.0.1', 'ts.net.example.com', 'notts.net', 'myts.net.evil.example']) {
+      expect(isPrivateHost(h), h).toBe(false);
+    }
+  });
   it('accepts public hosts, including near misses of private ranges', () => {
     for (const h of ['txstory.example.com', '8.8.8.8', '172.32.0.1', '172.15.0.1', '192.169.0.1', '11.0.0.1', 'localhost.example.com', 'notlocal.dev']) {
       expect(isPrivateHost(h), h).toBe(false);

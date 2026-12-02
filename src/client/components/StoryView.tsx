@@ -103,7 +103,7 @@ export function StoryLoaded({ story, loadingFull, enrichError, focus, headingRef
         </div>
         {recordingHref && (
           <p className="small muted share-note" data-testid="share-note">
-            {addressIsLocal && 'The address in your browser works only on this computer. '}
+            {addressIsLocal && 'The address in your browser may only work on this computer or a private network. '}
             To share this result, download the recording and send the file. It holds the provider responses exactly as received, so check it before you send it. The person you send it to opens it on the Open recording page of TxStory, or runs <code>npm run -s txstory -- replay</code> with the file name.
           </p>
         )}

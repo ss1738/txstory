@@ -106,7 +106,11 @@ export function buildStoryCardSvg(story: Story, opened?: OpenedFile): string {
   const kind = { heuristic: 'Heuristic interpretation (may be wrong)', explorer: 'Explorer summary (not verified by TxStory)', decoded: 'Decoded from chain data' } as const;
   text(80, 200, lead ? kind[lead.confidence] : '', 20, 400, '#4b6355');
   const partial = partialDataItems(story);
-  if (partial.length) {
+  if (story.stage === 'fast') {
+    // The explorer stage has not run yet: say so rather than present an unfinished analysis as a finished one.
+    text(80, 228, 'Still loading: this card is incomplete.', 18, 600, '#8a5a00');
+    text(80, 252, 'Explorer data, value moved inside execution and the balance cross-check have not been fetched yet.', 16, 400, '#8a5a00');
+  } else if (partial.length) {
     text(80, 228, 'Partial data: this card may be incomplete.', 18, 600, '#8a5a00');
     text(80, 252, fitItems(partial, 105), 16, 400, '#8a5a00');
   }
