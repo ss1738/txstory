@@ -4,7 +4,11 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
-## Unreleased
+## 0.5.0: unreleased (prepared 2026-12-02)
+
+Sharing a result as a recording: a safer export, a copyable summary, and clearer
+labels for files you open. No story, recording or evidence-bundle format
+version changes. Live lookups stay local-run; there is no hosted viewer.
 
 **Fixed**
 

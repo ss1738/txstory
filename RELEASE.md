@@ -1,5 +1,70 @@
 # Releases
 
+## 0.5.0: prepared, not published
+
+Status on 2026-12-02: version changes are on the branch `release/0.5.0` for a
+release pull request. Not merged, tagged or published. The feature work is on
+the branch `feat/share-recording` (commits `688b30d` and `fc1f03c`) and is
+merged first; see CHANGELOG.md, "0.5.0".
+
+Scope: sharing a result as a recording file. Live lookups stay local-run. There
+is no hosted viewer, no hosted lookup service and no public storage.
+
+The hosted website is not part of this release. It still runs the `v0.4.0`
+build recorded under "Website" below, and `deploy/cloudflare/build.sh` still
+defaults to `v0.4.0`. Redeploying is a separate decision.
+
+### Review of the changes
+
+- The assistant that wrote the change reviewed the committed diff for incorrect
+  results, broken export and import, credential exposure, regressions and
+  misleading claims. That was not an independent review. It found two
+  misleading outputs, fixed in `fc1f03c`: a recording whose responses belong to
+  another transaction still listed the engine's "try again shortly" message, and
+  a summary copied before the explorer data had loaded listed no gaps. It found
+  no other blocker.
+- No other person reviewed the change. There was no comprehensive security audit
+  and no formal GitHub approval; branch protection does not require one.
+- The export check looks only for the credentials TxStory is configured with. It
+  does not scan files that are opened, and it does not guarantee that a recording
+  is free of secrets. Opening a recording whose digests match shows only that the
+  file agrees with itself.
+
+### Validation of the release candidate
+
+Run on 2026-12-02 on macOS, Node 22.19.0, on the `release/0.5.0` working tree:
+
+| Check | Result |
+|---|---|
+| Typecheck, build | Passed |
+| `npm test` | 302 passed (19 files) |
+| `npm run test:e2e`, `TXSTORY_E2E_BROWSER=chromium` | 52 passed |
+| Synthetic regeneration | Only `engine.version` changes, `0.4.1` to `0.5.0`, in the 15 synthetic recordings; no digest changes; devnet recordings untouched |
+| Shipped recordings rebuilt offline to their stored digests | Passed (the unit test runs with `fetch` disabled) |
+| THIRD_PARTY_NOTICES.md vs generator | No difference |
+| `npm audit` | 0 vulnerabilities |
+| Static site build | Passed |
+
+Not run for this release: the container build (CI runs it), a re-run of the
+live-provider checks, and the human usability study. Export and import of one
+Ethereum and one Base transaction against public providers was exercised by hand
+on 2026-12-02, before the final wording changes. The usability study is not a
+condition of this release.
+
+### Publication steps awaiting authorization
+
+1. Push `feat/share-recording`, open the pull request against `main`, and merge
+   it after its checks pass.
+2. Open the release pull request from `release/0.5.0` against `main`, and merge
+   it after its checks pass.
+3. `git tag -a v0.5.0 -m "TxStory 0.5.0"` on the merge commit, push the tag, and
+   create the GitHub release from the CHANGELOG entry.
+4. Separately, if wanted: rebuild and redeploy the website from `v0.5.0`. On the
+   static site the Open recording page would gain the opened-file labels and the
+   summary.
+5. Afterwards, record 0.5.0 as published in CHANGELOG.md and this file, without
+   moving the tag.
+
 ## 0.4.1: published 2026-11-30
 
 - Merged through pull request #10 (the fixes, merge commit `8a91b44`) and pull
