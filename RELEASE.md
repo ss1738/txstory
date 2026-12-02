@@ -1,11 +1,84 @@
 # Releases
 
-## 0.4.1: prepared, not published
+## 0.5.0: prepared, not published
 
-Status on 2026-11-27: version changes are on the branch `release/0.4.1` for a
-release pull request. Not merged, tagged or published. The changes themselves
-were merged to `main` through pull request #10 (merge commit `8a91b44`); see
-CHANGELOG.md, "0.4.1".
+Status on 2026-12-02: version changes are on the branch `release/0.5.0` for a
+release pull request. Not merged, tagged or published. The feature work was
+merged to `main` through pull request #12 (merge commit `029f3c0`); see
+CHANGELOG.md, "0.5.0".
+
+Scope: sharing a result as a recording file. Live lookups stay local-run. There
+is no hosted viewer, no hosted lookup service and no public storage.
+
+The hosted website is not part of this release. It still runs the `v0.4.0`
+build recorded under "Website" below, and `deploy/cloudflare/build.sh` still
+defaults to `v0.4.0`. Redeploying is a separate decision.
+
+### Review of the changes
+
+- The assistant that wrote the change reviewed the committed diff for incorrect
+  results, broken export and import, credential exposure, regressions and
+  misleading claims. That was not an independent review. It found two
+  misleading outputs, fixed in `fc1f03c`: a recording whose responses belong to
+  another transaction still listed the engine's "try again shortly" message, and
+  a summary copied before the explorer data had loaded listed no gaps. It found
+  no other blocker. Two known issues were closed before publication, in
+  `aa7e43d`: a card made before the explorer stage has loaded now says it is
+  incomplete, and Copy link is also hidden for shared address space
+  (100.64.0.0/10) and Tailscale names, as a list of recognised cases and not a
+  test of public reachability.
+- No other person reviewed the change. There was no comprehensive security audit
+  and no formal GitHub approval; branch protection does not require one.
+- The export check looks only for the credentials TxStory is configured with. It
+  does not scan files that are opened, and it does not guarantee that a recording
+  is free of secrets. Opening a recording whose digests match shows only that the
+  file agrees with itself.
+
+### Validation of the release candidate
+
+Run on 2026-12-02 on macOS, Node 22.19.0, on the `release/0.5.0` working tree:
+
+| Check | Result |
+|---|---|
+| Typecheck, build | Passed |
+| `npm test` | 305 passed (19 files) |
+| `npm run test:e2e`, `TXSTORY_E2E_BROWSER=chromium` | 53 passed |
+| Synthetic regeneration | Only `engine.version` changes, `0.4.1` to `0.5.0`, in the 15 synthetic recordings; no digest changes; devnet recordings untouched |
+| Shipped recordings rebuilt offline to their stored digests | Passed (the unit test runs with `fetch` disabled) |
+| THIRD_PARTY_NOTICES.md vs generator | No difference |
+| `npm audit` | 0 vulnerabilities |
+| Static site build | Passed |
+
+Not run for this release: the container build (CI runs it), a re-run of the
+live-provider checks, and the human usability study. Export and import of one
+Ethereum and one Base transaction against public providers was exercised by hand
+on 2026-12-02, before the final wording changes. The usability study is not a
+condition of this release.
+
+### Publication steps awaiting authorization
+
+1. Merge the release pull request after its checks pass.
+2. `git tag -a v0.5.0 -m "TxStory 0.5.0"` on the merge commit, push the tag, and
+   create the GitHub release from the CHANGELOG entry.
+3. Separately, if wanted: rebuild and redeploy the website from `v0.5.0`. On the
+   static site the Open recording page would gain the opened-file labels and the
+   summary.
+4. Afterwards, record 0.5.0 as published in CHANGELOG.md and this file, without
+   moving the tag.
+
+## 0.4.1: published 2026-11-30
+
+- Merged through pull request #10 (the fixes, merge commit `8a91b44`) and pull
+  request #11 (the version and these records, merge commit `43f81d1`), each
+  after its required checks passed. All five CI jobs passed on `43f81d1`.
+- Tag `v0.4.1` (annotated) on commit `43f81d1`, with a GitHub release published
+  at 19:02 UTC. See CHANGELOG.md, "0.4.1".
+- Not published: no npm package (`"private": true`), no container image.
+- Human usability is not measured.
+
+The tree tagged `v0.4.1` still shows this file and CHANGELOG.md as they were
+before publication ("prepared, not published"); this later commit corrects the
+status without moving the tag.
 
 The hosted website is not part of this release. It still runs the `v0.4.0`
 build recorded under "Website" below, and `deploy/cloudflare/build.sh` still
@@ -22,7 +95,7 @@ defaults to `v0.4.0`. Redeploying is a separate decision.
 - There was no comprehensive security audit and no formal GitHub approval;
   branch protection does not require one.
 
-### Validation of the release candidate (MEASURED)
+### Validation of the release candidate
 
 Run on 2026-11-27 on macOS, Node 22.19.0, on the `release/0.4.1` working tree:
 
@@ -37,15 +110,6 @@ Run on 2026-11-27 on macOS, Node 22.19.0, on the `release/0.4.1` working tree:
 
 The version bump does not change provider evidence or output digests: the
 engine version is reported but is not part of the story digest.
-
-### Publication steps awaiting authorization
-
-1. Merge the release pull request after its checks pass.
-2. `git tag -a v0.4.1 -m "TxStory 0.4.1"` on the merge commit, push the tag,
-   and create the GitHub release from the CHANGELOG entry.
-3. Separately, if wanted: rebuild and redeploy the website from `v0.4.1`. Only
-   the browser's recording panel would change (the "Without your ABIs" result
-   and the stricter "Decoded with your ABIs" badge).
 
 ## Website
 

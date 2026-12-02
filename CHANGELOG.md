@@ -4,7 +4,11 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
-## Unreleased
+## 0.5.0: unreleased (prepared 2026-12-02)
+
+Sharing a result as a recording: a safer export, a copyable summary, and clearer
+labels for files you open. No story, recording or evidence-bundle format
+version changes. Live lookups stay local-run; there is no hosted viewer.
 
 **Fixed**
 
@@ -88,7 +92,7 @@ independently (see docs/formats.md).
 - For a recording whose responses belong to another transaction, the note that
   some recorded exchanges were not requested can mislead.
 
-## 0.4.1: unreleased (prepared 2026-11-27)
+## 0.4.1: released 2026-11-30
 
 Fixes found in a fresh-checkout review of 0.4.0. No story, recording or
 evidence-bundle format version changes.
