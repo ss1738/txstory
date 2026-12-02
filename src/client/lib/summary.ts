@@ -78,6 +78,7 @@ export function buildSummaryText(story: Story, extra: readonly string[] = [], op
 
   const gaps = partialDataEntries(story);
   const limits: string[] = [];
+  if (story.stage === 'fast') limits.push('Still loading: explorer labels, value moved inside execution and the balance cross-check had not been fetched when this was copied, so they are not covered here.');
   if (gaps.length) {
     limits.push(`Partial data: ${gaps.map(([k, v]) => `${humanGap(k)} ${v}`).join(', ')}.`);
     limits.push(...gapConsequences(gaps.map(([k]) => k), story.network.nativeSymbol));

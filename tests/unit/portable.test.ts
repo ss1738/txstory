@@ -63,6 +63,7 @@ describe('what a matching digest means', () => {
     expect(result.kind).toBe('rpc-unavailable');
     expect(report.verdict).toBe('no-story');
     expect(report.notes.join(' ')).toMatch(/does not hold the provider responses this transaction needs.*Nothing was fetched/);
+    expect(report.notes.join(' ')).not.toMatch(/try again/i); // there is nothing to retry for a file
   });
 });
 
@@ -248,6 +249,14 @@ describe('summary text', () => {
     expect(base).toMatch(/- Partial data: .*explorer cross-check unavailable/);
     expect(base).not.toContain('stateChanges');
     expect(base).toContain('Balance changes could not be checked against the explorer.');
+  });
+
+  it('does not read as complete when copied before the explorer stage has loaded', async () => {
+    const full = await storyOf(BASE_403);
+    const fast = { ...full, stage: 'fast' as const };
+    expect(buildSummaryText(fast)).toContain('Still loading: explorer labels, value moved inside execution and the balance cross-check had not been fetched when this was copied');
+    expect(buildSummaryText(full)).not.toContain('Still loading');
+    expect(buildSummaryText(full)).toContain('Partial data:');
   });
 
   it('puts the digest check and its limit after an opened recording', async () => {

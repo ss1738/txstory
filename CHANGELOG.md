@@ -14,9 +14,13 @@ independently (see docs/formats.md).
   an error response being saved as a `.recording.json` file. The saved file is
   the bare recording rather than the API wrapper, repeated clicks send one
   request, and `replay` and Open recording read it as before.
-- **The story card says when evidence is missing.** A card for a story with
-  incomplete sources, such as a Base transaction whose explorer refused the
-  request, now carries a "Partial data" line naming what is missing.
+- **The story card says when evidence is missing, and whose balances it shows.**
+  A card for a story with incomplete sources, such as a Base transaction whose
+  explorer refused the request, carries a "Partial data" line naming the most
+  consequential gaps first. Its net-change section is labelled as the
+  transaction sender's, which can differ from the account a headline describes.
+  A long headline shrinks to fit the card and a long sender label is shortened
+  while the address stays.
 - **Evidence bundle `appVersion`** reports the running TxStory version
   (it was fixed at `0.2.0`). `docs/formats.md` lists the bundle's real fields.
 - **Credentials are checked at export.** Before a recording is returned or
@@ -32,7 +36,15 @@ independently (see docs/formats.md).
   hash, outcome, the interpretation with its confidence, the fee, and what is
   missing or uncertain. For an opened recording it adds the digest check and
   says a match does not show the providers returned those responses. Text from
-  providers or files is reduced to single lines first.
+  providers or files is reduced to single lines first. A summary copied before
+  the explorer data has loaded says so, instead of reading as complete.
+- **A file you open is labelled by what it states.** A recording you open is
+  badged "Opened file, says captured live", "says local devnet", "says
+  synthetic" or "origin not stated" rather than "Recorded example" or
+  "Synthetic example". The card footer, the evidence bundle notice, the Sources
+  note, the summary and the panel's Origin row use the same wording. TxStory
+  cannot confirm what a file says about its origin. Bundled examples and live
+  lookups are labelled as before.
 - **Opening files.** A file saved with a byte order mark opens. An embedded
   story whose rows are not objects is rejected with the row named, instead of
   a raw error. A recording whose responses belong to another transaction says
@@ -42,6 +54,19 @@ independently (see docs/formats.md).
 - **Copy link is not offered for an address only this computer can reach**
   (localhost, loopback, private and link-local hosts). The story page explains
   how to share a recording instead.
+
+**API and output changes**
+
+- Library: `recordAnalysis` throws `RecordingRefusedError` instead of returning
+  a recording that would contain a configured credential. New exports:
+  `RecordingRefusedError` and `findCredentialLeak`.
+- HTTP: `GET /api/recording/{network}/{hash}` can answer 502 `export-refused`
+  (listed in `/api/openapi.json`).
+- CLI: `txstory record` exits 1 and writes no file in that case.
+- The evidence bundle's `appVersion` value changes; its `formatVersion` does not.
+- The text of the reconstruction report's `notes` changes. Its fields do not.
+- Story, recording and evidence-bundle format versions are unchanged, and the
+  shipped recordings keep their digests.
 
 ## 0.4.1: unreleased (prepared 2026-11-27)
 

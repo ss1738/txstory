@@ -197,9 +197,11 @@ function explain(r: ReconstructionReport): string[] {
       break;
     case 'no-story':
       if (r.result.kind === 'rpc-unavailable' && r.missing.length > 0) {
+        // The engine's own message ("try again shortly") is about live providers and is wrong advice for a file.
         notes.push('The recording does not hold the provider responses this transaction needs, so no story could be built. Nothing was fetched. The file may be incomplete, or its responses may belong to a different transaction than the one it names.');
+      } else {
+        notes.push(`The recorded responses do not produce a transaction story (${r.result.kind}${r.result.message ? `: ${r.result.message}` : ''}). This can be the correct result, for example for a transaction that was pending when it was recorded.`);
       }
-      notes.push(`The recorded responses do not produce a transaction story (${r.result.kind}${r.result.message ? `: ${r.result.message}` : ''}). This can be the correct result, for example for a transaction that was pending when it was recorded.`);
       break;
   }
   if (r.missing.length > 0) {
