@@ -1,11 +1,20 @@
 # Releases
 
-## 0.5.0: prepared, not published
+## 0.5.0: published 2026-12-02
 
-Status on 2026-12-02: version changes are on the branch `release/0.5.0` for a
-release pull request. Not merged, tagged or published. The feature work was
-merged to `main` through pull request #12 (merge commit `029f3c0`); see
-CHANGELOG.md, "0.5.0".
+- Merged through pull request #12 (the sharing work, merge commit `029f3c0`) and
+  pull request #13 (the version and the release records, merge commit
+  `acda084`), each with a merge commit after its five CI jobs passed, including
+  the container build. All five jobs also passed on `acda084`.
+- Tag `v0.5.0` (annotated) on commit `acda084`, with a GitHub release published
+  at 10:33 UTC. See CHANGELOG.md, "0.5.0".
+- Not published: no npm package (`"private": true`), no container image.
+- The website was not redeployed. It still serves the `v0.4.0` build.
+- Human usability is not measured.
+
+The tree tagged `v0.5.0` still shows this file and CHANGELOG.md as they were
+before publication ("prepared, not published"); this later commit corrects the
+status without moving the tag.
 
 Scope: sharing a result as a recording file. Live lookups stay local-run. There
 is no hosted viewer, no hosted lookup service and no public storage.
@@ -54,17 +63,6 @@ live-provider checks, and the human usability study. Export and import of one
 Ethereum and one Base transaction against public providers was exercised by hand
 on 2026-12-02, before the final wording changes. The usability study is not a
 condition of this release.
-
-### Publication steps awaiting authorization
-
-1. Merge the release pull request after its checks pass.
-2. `git tag -a v0.5.0 -m "TxStory 0.5.0"` on the merge commit, push the tag, and
-   create the GitHub release from the CHANGELOG entry.
-3. Separately, if wanted: rebuild and redeploy the website from `v0.5.0`. On the
-   static site the Open recording page would gain the opened-file labels and the
-   summary.
-4. Afterwards, record 0.5.0 as published in CHANGELOG.md and this file, without
-   moving the tag.
 
 ## 0.4.1: published 2026-11-30
 
