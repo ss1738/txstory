@@ -4,7 +4,11 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
-## Unreleased
+## 0.5.1: unreleased (prepared 2027-01-01)
+
+Fixes reconstruction notes for a recording that cannot produce a story, and
+updates dependencies that meet the two-week adoption rule. No story, recording
+or evidence-bundle format version changes. Live lookups stay local-run.
 
 **Fixed**
 
@@ -18,6 +22,16 @@ independently (see docs/formats.md).
   actually differ. `replay` and `explain --recording` also stop printing the
   live-provider advice "Try again shortly" for a file. Story, recording and
   evidence-bundle format versions are unchanged.
+
+**Changed**
+
+- **`@noble/hashes` 2.4.0 to 2.5.1.** The shipped recordings still rebuild
+  offline to their stored evidence and output digests.
+- **Development tooling.** Playwright 1.66.1, Vite 8.4.4, tsx 4.23.16,
+  `@types/node` 22.20.8 and `@types/react` 19.3.4. TypeScript stays on 6.0.3,
+  `@types/node` stays on the 22 line, and the container and CI stay on Node
+  22.23.5. Newer patch and minor releases that are not yet two weeks old, and
+  the TypeScript 7, `@types/node` 26 and Node 26 majors, are not included.
 
 ## 0.5.0: released 2026-12-02
 
