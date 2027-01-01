@@ -4,7 +4,7 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
-## 0.5.1: unreleased (prepared 2027-01-01)
+## 0.5.1: released 2027-01-01
 
 Fixes reconstruction notes for a recording that cannot produce a story, and
 updates dependencies that meet the two-week adoption rule. No story, recording

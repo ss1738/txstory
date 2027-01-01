@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build the TxStory website for Cloudflare from an exact commit.
 #
-#   ./build.sh            # builds the v0.4.0 release
+#   ./build.sh            # builds the v0.5.1 release
 #   ./build.sh <git ref>  # any tag or commit of this repository
 #
 # The app is built from a clean `git archive` of that commit with its own
@@ -9,7 +9,7 @@
 # Then this directory's _headers is added, and the source commit is written to
 # public/source-commit.txt. Nothing else is changed. Output: ./public
 set -eu
-REF="${1:-v0.4.0}"
+REF="${1:-v0.5.1}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(git -C "$HERE" rev-parse --show-toplevel)
 COMMIT=$(git -C "$ROOT" rev-parse --verify "$REF^{commit}")
