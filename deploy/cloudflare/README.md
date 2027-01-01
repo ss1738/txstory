@@ -31,7 +31,7 @@ disables the fallback to `index.html` that deep links need.
 | `wrangler.jsonc` | Project `txstory-site`; assets from `./public`; unknown paths serve `/index.html` with 200 (`single-page-application`) |
 | `_headers` | Security headers for every response: the CSP from `scripts/build-site.ts` plus `frame-ancestors 'none'`, `nosniff`, `no-referrer`, COOP and a restrictive `Permissions-Policy`. Not served as a file. |
 | `build.sh` | Builds the site from a clean `git archive` of an exact ref (default `v0.5.1`) into `./public`, then adds `_headers` and `source-commit.txt` |
-| `package.json`, `package-lock.json` | Wrangler pinned to an exact version, kept out of the main install. Wrangler is a deployment tool and is not part of the published site. |
+| `package.json`, `package-lock.json` | Wrangler pinned to an exact version, kept out of the main install. Wrangler is a deployment tool and is not part of the published site. An npm override pins transitive `ws` to `8.23.4` because Wrangler 4.162.0 still pulls a vulnerable `ws` through miniflare. |
 | `playwright.config.ts` | Runs the static-site journeys and `tests/e2e/cloudflare.spec.ts` against `wrangler dev` |
 
 `tests/unit/site-deploy.test.ts` checks that the header CSP matches the build's

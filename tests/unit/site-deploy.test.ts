@@ -6,6 +6,7 @@ const headers = readFileSync('deploy/cloudflare/_headers', 'utf8');
 const buildScript = readFileSync('scripts/build-site.ts', 'utf8');
 const wrangler = readFileSync('deploy/cloudflare/wrangler.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, '');
 const deployPkg = JSON.parse(readFileSync('deploy/cloudflare/package.json', 'utf8'));
+const deployLock = JSON.parse(readFileSync('deploy/cloudflare/package-lock.json', 'utf8'));
 
 describe('cloudflare deployment config', () => {
   it('sends the same CSP the build puts in index.html, plus frame-ancestors', () => {
@@ -25,5 +26,10 @@ describe('cloudflare deployment config', () => {
   it('pins Wrangler to an exact version', () => {
     expect(deployPkg.devDependencies.wrangler).toMatch(/^\d+\.\d+\.\d+$/);
     expect(deployPkg.private).toBe(true);
+  });
+
+  it('pins transitive ws to the patched 8.23.4 release', () => {
+    expect(deployPkg.overrides.ws).toBe('8.23.4');
+    expect(deployLock.packages['node_modules/ws'].version).toBe('8.23.4');
   });
 });

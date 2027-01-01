@@ -4,6 +4,19 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
+## Unreleased
+
+**Security**
+
+- **Deploy-tool `ws` override.** `deploy/cloudflare` keeps Wrangler `4.162.0`
+  and pins transitive `ws` to `8.23.4` so the local Wrangler runtime is no
+  longer on `ws@8.21.0`. This closes GHSA-w7p6-25gg-jppr (patched in 8.23.2)
+  and GHSA-25qv-j4h4-x525 (patched in 8.23.4). `ws@8.23.4` was published
+  2026-12-18 and is adopted before the two-week rule as a recorded security
+  exception. Latest Wrangler still depends on `ws@8.23.1`, so a Wrangler bump
+  alone would not close both alerts. Wrangler remains a deploy tool and is not
+  part of the published site.
+
 ## 0.5.1: released 2027-01-01
 
 Fixes reconstruction notes for a recording that cannot produce a story, and
