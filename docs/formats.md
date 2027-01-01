@@ -111,7 +111,7 @@ a report. `txstory replay --json` includes it as `report`, and the browser's
 | `verdict` | `reproduced` (both digests equal), `differs` (at least one differs), `no-digest` (nothing stored to compare with), `no-story` (the responses do not produce a story, for example a pending transaction) |
 | `check` | `sameEvidence`, `sameOutput`, the recorded and rebuilt output digests |
 | `missing` | Requests the analysis made that the recording cannot answer |
-| `unusedExchanges` | Recorded responses the analysis did not request (expected across engine versions) |
+| `unusedExchanges` | Recorded responses the analysis did not request. A different engine version is one possible cause; a file whose responses belong to another transaction, or an edited file, can also leave exchanges unused. |
 | `differences` | Field-level comparison with the embedded story, when there is one and the output differs |
 | `notes` | Plain-English explanation of the verdict and how to investigate it |
 

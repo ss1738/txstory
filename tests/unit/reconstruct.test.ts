@@ -95,6 +95,7 @@ describe('reconstruction report', () => {
     expect(result.kind).toBe('ok');
     if (result.kind === 'ok') expect(Object.values(result.story.completeness)).toContain('unavailable');
     expect(report.notes.join(' ')).toMatch(/had no recorded answer/);
+    expect(report.notes.join(' ')).toMatch(/completeness flags/);
   });
 
   it('attributes a different output to user-supplied ABIs, not to an edited recording', async () => {
@@ -129,6 +130,18 @@ describe('reconstruction report', () => {
     const { report } = await reconstruct(rec, config);
     expect(report.unusedExchanges).toBe(1);
     expect(report.verdict).toBe('reproduced');
+    expect(report.notes.join(' ')).toMatch(/1 recorded exchange\(s\) were not requested by this engine\./);
+    expect(report.notes.join(' ')).not.toMatch(/expected when the recording was made by a different engine version/);
+  });
+
+  it('names the recording and rebuild engine versions when unused exchanges coincide with a version change', async () => {
+    const rec = load(DEVNET); // recorded by 0.3.0
+    rec.exchanges['f'.repeat(32)] = { kind: 'rpc', provider: 'x', method: 'eth_unused', url: 'https://unused.invalid', httpStatus: 200, retrievedAt: rec.recordedAt, text: '{}' };
+    const { report } = await reconstruct(rec, config);
+    expect(report.unusedExchanges).toBe(1);
+    expect(report.recording.engineVersion).toBe('0.3.0');
+    expect(report.engine.version).toBe('0.5.0');
+    expect(report.notes.join(' ')).toContain('The recording was made by TxStory 0.3.0 and rebuilt with 0.5.0');
   });
 });
 

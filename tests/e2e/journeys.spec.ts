@@ -445,7 +445,10 @@ test.describe('portable result: export, import, replay, summary', () => {
     await page.setInputFiles('#recording-file', asFile('mislabelled.json', JSON.stringify(other)));
     await expect(page.getByRole('heading', { name: 'No story from this recording' })).toBeVisible();
     await expect(page.getByTestId('reconstruction')).toContainText('does not hold the provider responses this transaction needs');
+    await expect(page.getByTestId('reconstruction')).toContainText('could not be answered from this file');
     await expect(page.getByTestId('reconstruction')).not.toContainText('Try again shortly');
+    await expect(page.getByTestId('reconstruction')).not.toContainText('completeness flags');
+    await expect(page.getByTestId('reconstruction')).not.toContainText('expected when the recording was made by a different engine version');
   });
 
   test('damaged, oversized and unsupported files get a specific error and the page keeps working', async ({ page }, testInfo) => {

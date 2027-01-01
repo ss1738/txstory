@@ -101,3 +101,27 @@ describe('replay with --abi', () => {
   });
 });
 
+describe('replay of a file whose responses belong to another transaction', () => {
+  it('does not tell the reader to try a live provider again', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const other = JSON.parse(readFileSync('fixtures/devnet/anvil-0x530d21f512dc5ddfc40326a913dc248092602dbdd151fd92a413123a02ada918.json', 'utf8'));
+    other.hash = JSON.parse(readFileSync('fixtures/devnet/anvil-0xdce671e4526d6d277669b28b2a9108c3f291951eb893a8d716101d94a2640359.json', 'utf8')).hash;
+    const file = `${mkdtempSync(`${tmpdir()}/txstory-mislabelled-`)}/mislabelled.json`;
+    writeFileSync(file, JSON.stringify(other));
+    const human = await run(['replay', file]);
+    expect(human.code).toBe(4);
+    expect(human.stdout + human.stderr).toMatch(/does not hold the provider responses this transaction needs/);
+    expect(human.stdout + human.stderr).not.toMatch(/try again/i);
+    const json = await run(['replay', file, '--json']);
+    expect(json.code).toBe(4);
+    const body = JSON.parse(json.stdout);
+    expect(body.ok).toBe(false);
+    expect(body.error.message).not.toMatch(/try again/i);
+    expect(body.report.result.message).not.toMatch(/try again/i);
+    const explain = await run(['explain', '--recording', file]);
+    expect(explain.code).toBe(4);
+    expect(explain.stderr).not.toMatch(/try again/i);
+  });
+});
+

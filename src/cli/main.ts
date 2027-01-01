@@ -250,7 +250,7 @@ async function cmdExplain(pos: string[], f: Flags, io: Io): Promise<number> {
   if (f.recording) {
     const rec = await openRecording(flag(f, 'recording')!);
     target = { network: rec.chain, hash: rec.hash };
-    result = await replayRecording(rec, engineConfig(f, io), { ...(userAbi ? { userAbi } : {}), ...(f.stage || f.fast ? { stage: stageOf(f) } : {}) });
+    ({ result } = await reconstruct(rec, engineConfig(f, io), { ...(userAbi ? { userAbi } : {}), ...(f.stage || f.fast ? { stage: stageOf(f) } : {}) }));
   } else {
     target = resolveTarget(pos);
     const config = engineConfig(f, io, target.network);

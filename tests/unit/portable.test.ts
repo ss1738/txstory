@@ -62,8 +62,19 @@ describe('what a matching digest means', () => {
     const { report, result } = await reconstruct(parseRecording(JSON.stringify(mislabelled)), config);
     expect(result.kind).toBe('rpc-unavailable');
     expect(report.verdict).toBe('no-story');
-    expect(report.notes.join(' ')).toMatch(/does not hold the provider responses this transaction needs.*Nothing was fetched/);
-    expect(report.notes.join(' ')).not.toMatch(/try again/i); // there is nothing to retry for a file
+    expect(report.missing.length).toBeGreaterThan(0);
+    expect(report.unusedExchanges).toBeGreaterThan(0);
+    const notes = report.notes.join(' ');
+    expect(notes).toMatch(/does not hold the provider responses this transaction needs.*Nothing was fetched/);
+    expect(notes).not.toMatch(/try again/i); // there is nothing to retry for a file
+    if (result.kind === 'ok') throw new Error('mislabelled recording produced a story');
+    expect(result.message).not.toMatch(/try again/i);
+    expect(report.result.message).toBe(report.notes[0]);
+    expect(notes).toMatch(/could not be answered from this file/);
+    expect(notes).not.toMatch(/completeness flags/); // no story was built
+    expect(notes).toMatch(/were not requested by this engine/);
+    expect(notes).toContain('The recording was made by TxStory 0.3.0 and rebuilt with 0.5.0');
+    expect(notes).not.toMatch(/expected when the recording was made by a different engine version/);
   });
 });
 

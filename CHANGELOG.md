@@ -4,6 +4,21 @@ Version numbers follow semantic versioning in spirit. During 0.x, any minor
 version may change the library surface. Serialized formats are versioned
 independently (see docs/formats.md).
 
+## Unreleased
+
+**Fixed**
+
+- **Reconstruction notes for a file that cannot produce a story.** When a
+  recording's responses belong to another transaction, or the file is otherwise
+  missing the requests this hash needs, the report no longer says the unanswered
+  requests appear in a story's completeness flags, and no longer attributes
+  unused exchanges to a different engine version as the expected cause. The
+  notes now say those requests could not be answered from the file, and they
+  name the recording and rebuild engine versions only when those versions
+  actually differ. `replay` and `explain --recording` also stop printing the
+  live-provider advice "Try again shortly" for a file. Story, recording and
+  evidence-bundle format versions are unchanged.
+
 ## 0.5.0: released 2026-12-02
 
 Sharing a result as a recording: a safer export, a copyable summary, and clearer

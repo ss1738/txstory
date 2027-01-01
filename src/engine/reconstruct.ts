@@ -148,6 +148,12 @@ export async function reconstruct(rec: Recording, base: EngineConfig, opts: Omit
     notes: [],
   };
   report.notes = explain(report);
+  // Replay never talks to a provider, so a live-retry message is wrong advice for a file.
+  if (result.kind !== 'ok') {
+    const message = report.notes[0] ?? result.message;
+    report.result = { kind: result.kind, message };
+    return { report, result: { ...result, message } };
+  }
   return { report, result };
 }
 
@@ -205,10 +211,14 @@ function explain(r: ReconstructionReport): string[] {
       break;
   }
   if (r.missing.length > 0) {
-    notes.push(`${r.missing.length} request(s) had no recorded answer. Replay never uses the network, so they appear as missing data in the story's completeness flags and sources.`);
+    notes.push(r.result.kind === 'ok'
+      ? `${r.missing.length} request(s) had no recorded answer. Replay never uses the network, so they appear as missing data in the story's completeness flags and sources.`
+      : `${r.missing.length} request(s) had no recorded answer. Replay never uses the network, so those requests could not be answered from this file.`);
   }
   if (r.unusedExchanges > 0) {
-    notes.push(`${r.unusedExchanges} recorded exchange(s) were not requested by this engine. That is expected when the recording was made by a different engine version.`);
+    notes.push(versionChanged
+      ? `${r.unusedExchanges} recorded exchange(s) were not requested by this engine. The recording was made by TxStory ${r.recording.engineVersion} and rebuilt with ${r.engine.version}.`
+      : `${r.unusedExchanges} recorded exchange(s) were not requested by this engine.`);
   }
   if (r.recording.origin === 'synthetic') notes.push('This is a synthetic recording: its responses were written for testing and are not real provider data.');
   if (r.recording.origin === 'unspecified') notes.push('The recording does not state its origin.');
