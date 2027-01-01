@@ -1,20 +1,23 @@
 # Releases
 
-## 0.5.1: prepared, not published
+## 0.5.1: published 2027-01-01
 
-Status on 2027-01-01: version changes are on the branch `release/0.5.1` for a
-release pull request. Not merged, tagged or published. The reconstruction-notes
-fix is already on `main` (`2274c87`). See CHANGELOG.md, "0.5.1".
+- Merged through pull request #24 (merge commit `6b80058`) after its five CI
+  jobs passed. All five jobs also passed on `6b80058`.
+- Tag `v0.5.1` (annotated) on commit `6b80058`, with a GitHub release published
+  at 10:53 UTC. See CHANGELOG.md, "0.5.1".
+- Not published: no npm package (`"private": true`), no container image.
+- The website was redeployed from `v0.5.1`. See "Website" below.
+- Human usability is not measured.
+
+The tree tagged `v0.5.1` still shows this file and CHANGELOG.md as they were
+before publication ("prepared, not published"); this later commit corrects the
+status without moving the tag.
 
 Scope: clearer replay notes for a recording that cannot produce a story, and
 dependency updates that meet the two-week adoption rule. Live lookups stay
 local-run. There is no hosted viewer, no hosted lookup service and no public
 storage.
-
-The hosted website is not part of the tagged tree. After publication it is to
-be rebuilt and redeployed from `v0.5.1`. Until then it still runs the `v0.4.0`
-build recorded under "Website" below, and `deploy/cloudflare/build.sh` still
-defaults to `v0.4.0`.
 
 ### Review of the changes
 
@@ -38,19 +41,11 @@ Run on 2027-01-01 on macOS, Node 22.19.0, on the `release/0.5.1` working tree:
 | THIRD_PARTY_NOTICES.md vs generator | No difference |
 | `npm audit` | 0 vulnerabilities |
 | Static site build | Passed |
+| Cloudflare site config against local `wrangler dev` | 24 passed |
 
 Not run for this release: the container build (CI runs it), a re-run of the
 live-provider checks, and the human usability study. The usability study is not
 a condition of this release.
-
-### Publication steps
-
-1. Merge the release pull request after its checks pass.
-2. `git tag -a v0.5.1 -m "TxStory 0.5.1"` on the merge commit, push the tag, and
-   create the GitHub release from the CHANGELOG entry.
-3. Rebuild and redeploy the website from `v0.5.1`.
-4. Afterwards, record 0.5.1 as published in CHANGELOG.md and this file, without
-   moving the tag.
 
 ## 0.5.0: published 2026-12-02
 
@@ -163,22 +158,25 @@ engine version is reported but is not part of the story digest.
 
 ## Website
 
-Deployed 2026-11-27 at https://txstory-site.satyawansinghinuk.workers.dev.
+Redeployed 2027-01-01 at https://txstory-site.satyawansinghinuk.workers.dev.
 
 - Cloudflare Workers Static Assets, project `txstory-site`, assets only: no
   Worker script, bindings, secrets or backend.
-- Application built from `v0.4.0` (commit `57b2608`) with `deploy/cloudflare`
-  at commit `2547580` and Wrangler 4.162.0; `source-commit.txt` on the site
-  names the application commit.
-- Cloudflare version `e7c01508-ed17-4173-8962-5c2b02d727ac`, deployment
-  `7855f382-7d1a-4c71-8104-e70e7b2ec24d`.
-- Checked against the live site after deployment: the static-site and
-  deployment browser suites plus reload, content-type and source-commit checks
-  (26 passed in Chrome), and the live response headers.
+- Application built from `v0.5.1` (commit `6b80058`) with `deploy/cloudflare`
+  from that same commit; `source-commit.txt` on the site names the application
+  commit.
+- Cloudflare version `592b8ff4-f6b7-4c8f-931c-4176cf178b00`, deployment
+  `8e0cc0cb-2c05-431a-bc9e-7a284ea365ec`.
+- Checked against the live site after deployment: response headers, `/open`
+  and a missing asset both returning the app shell, and these pages in Chrome:
+  the example list, one rebuilt devnet story whose stored digests matched, the
+  Open recording page, and the pending example that produces no story.
 - Six live responses were compared with the local build and matched exactly:
   `/` (`index.html`), the two application scripts, `recordings/index.json`, one
   devnet recording, and `source-commit.txt`. This covers only those six
   responses; other files were not compared byte for byte.
+- The previous 2026-11-27 deployment was the `v0.4.0` build (commit `57b2608`,
+  Cloudflare version `e7c01508-ed17-4173-8962-5c2b02d727ac`).
 - The site serves the included example recordings and rebuilds recordings a
   visitor opens, in the browser. It has no RPC backend and does not look up
   live transactions.

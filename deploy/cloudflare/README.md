@@ -3,7 +3,7 @@
 This directory holds everything needed to publish the static developer site
 (`npm run build:site`) on Cloudflare. Nothing here deploys automatically. The
 public copy at https://txstory-site.satyawansinghinuk.workers.dev was deployed
-manually from `v0.4.0` on 2026-11-27 (see RELEASE.md, "Website").
+manually from `v0.5.1` on 2027-01-01 (see RELEASE.md, "Website").
 
 ## What is deployed
 
@@ -30,7 +30,7 @@ disables the fallback to `index.html` that deep links need.
 |---|---|
 | `wrangler.jsonc` | Project `txstory-site`; assets from `./public`; unknown paths serve `/index.html` with 200 (`single-page-application`) |
 | `_headers` | Security headers for every response: the CSP from `scripts/build-site.ts` plus `frame-ancestors 'none'`, `nosniff`, `no-referrer`, COOP and a restrictive `Permissions-Policy`. Not served as a file. |
-| `build.sh` | Builds the site from a clean `git archive` of an exact ref (default `v0.4.0`) into `./public`, then adds `_headers` and `source-commit.txt` |
+| `build.sh` | Builds the site from a clean `git archive` of an exact ref (default `v0.5.1`) into `./public`, then adds `_headers` and `source-commit.txt` |
 | `package.json`, `package-lock.json` | Wrangler pinned to an exact version, kept out of the main install. Wrangler is a deployment tool and is not part of the published site. |
 | `playwright.config.ts` | Runs the static-site journeys and `tests/e2e/cloudflare.spec.ts` against `wrangler dev` |
 
@@ -42,7 +42,7 @@ CSP and that the configuration stays assets-only.
 ```bash
 cd deploy/cloudflare
 npm ci
-./build.sh v0.4.0          # or any tag or commit
+./build.sh v0.5.1          # or any tag or commit
 cd ../..
 npx playwright test -c deploy/cloudflare/playwright.config.ts
 ```
@@ -82,7 +82,7 @@ URL and the version ID.
 ```bash
 cd deploy/cloudflare
 npm ci
-./build.sh v0.4.0
+./build.sh v0.5.1
 npx wrangler login         # interactive browser sign-in to the Cloudflare account
 npx wrangler deploy
 ```

@@ -189,7 +189,7 @@ npm run site:preview                # http://127.0.0.1:4173
 The static site rebuilds the shipped example recordings in the browser, opens
 local recordings, and documents installation. It cannot look up live
 transactions and does not ask for an RPC URL. The public copy at
-https://txstory-site.satyawansinghinuk.workers.dev is built from the `v0.4.0`
+https://txstory-site.satyawansinghinuk.workers.dev is built from the `v0.5.1`
 tag and served by Cloudflare Workers Static Assets with the configuration in
 [deploy/cloudflare](deploy/cloudflare/README.md). To host your own copy,
 `dist/site` can be served by any static file host that falls back to
