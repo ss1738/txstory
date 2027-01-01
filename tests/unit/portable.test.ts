@@ -73,7 +73,7 @@ describe('what a matching digest means', () => {
     expect(notes).toMatch(/could not be answered from this file/);
     expect(notes).not.toMatch(/completeness flags/); // no story was built
     expect(notes).toMatch(/were not requested by this engine/);
-    expect(notes).toContain('The recording was made by TxStory 0.3.0 and rebuilt with 0.5.0');
+    expect(notes).toContain('The recording was made by TxStory 0.3.0 and rebuilt with 0.5.1');
     expect(notes).not.toMatch(/expected when the recording was made by a different engine version/);
   });
 });

@@ -140,8 +140,8 @@ describe('reconstruction report', () => {
     const { report } = await reconstruct(rec, config);
     expect(report.unusedExchanges).toBe(1);
     expect(report.recording.engineVersion).toBe('0.3.0');
-    expect(report.engine.version).toBe('0.5.0');
-    expect(report.notes.join(' ')).toContain('The recording was made by TxStory 0.3.0 and rebuilt with 0.5.0');
+    expect(report.engine.version).toBe('0.5.1');
+    expect(report.notes.join(' ')).toContain('The recording was made by TxStory 0.3.0 and rebuilt with 0.5.1');
   });
 });
 

@@ -1,5 +1,57 @@
 # Releases
 
+## 0.5.1: prepared, not published
+
+Status on 2027-01-01: version changes are on the branch `release/0.5.1` for a
+release pull request. Not merged, tagged or published. The reconstruction-notes
+fix is already on `main` (`2274c87`). See CHANGELOG.md, "0.5.1".
+
+Scope: clearer replay notes for a recording that cannot produce a story, and
+dependency updates that meet the two-week adoption rule. Live lookups stay
+local-run. There is no hosted viewer, no hosted lookup service and no public
+storage.
+
+The hosted website is not part of the tagged tree. After publication it is to
+be rebuilt and redeployed from `v0.5.1`. Until then it still runs the `v0.4.0`
+build recorded under "Website" below, and `deploy/cloudflare/build.sh` still
+defaults to `v0.4.0`.
+
+### Review of the changes
+
+- The assistant that wrote the change reviewed the committed diff for incorrect
+  results, broken export and import, credential exposure, regressions and
+  misleading claims. That was not an independent review.
+- No other person reviewed the change. There was no comprehensive security audit
+  and no formal GitHub approval; branch protection does not require one.
+
+### Validation of the release candidate
+
+Run on 2027-01-01 on macOS, Node 22.19.0, on the `release/0.5.1` working tree:
+
+| Check | Result |
+|---|---|
+| Typecheck, build | Passed |
+| `npm test` | 307 passed (19 files) |
+| `npm run test:e2e`, `TXSTORY_E2E_BROWSER=chromium` | 53 passed |
+| Synthetic regeneration | Only `engine.version` changes, `0.5.0` to `0.5.1`, in the 15 synthetic recordings; no digest changes; devnet recordings untouched |
+| Shipped recordings rebuilt offline to their stored digests | Passed (the unit test runs with `fetch` disabled) |
+| THIRD_PARTY_NOTICES.md vs generator | No difference |
+| `npm audit` | 0 vulnerabilities |
+| Static site build | Passed |
+
+Not run for this release: the container build (CI runs it), a re-run of the
+live-provider checks, and the human usability study. The usability study is not
+a condition of this release.
+
+### Publication steps
+
+1. Merge the release pull request after its checks pass.
+2. `git tag -a v0.5.1 -m "TxStory 0.5.1"` on the merge commit, push the tag, and
+   create the GitHub release from the CHANGELOG entry.
+3. Rebuild and redeploy the website from `v0.5.1`.
+4. Afterwards, record 0.5.1 as published in CHANGELOG.md and this file, without
+   moving the tag.
+
 ## 0.5.0: published 2026-12-02
 
 - Merged through pull request #12 (the sharing work, merge commit `029f3c0`) and
